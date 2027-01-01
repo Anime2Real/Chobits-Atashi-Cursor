@@ -49,3 +49,22 @@ test('desktop pointer preserves clicks, drag, edge switching and pause',()=>{
  window.atashi.configure(96,false,false,true)
  assert(host.paused&&!host.trail)
 })
+
+test('desktop reports coverage only while the rendered star is on the pointer',()=>{
+ const messages=[]
+ globalThis.window={webkit:{messageHandlers:{starCoverage:{postMessage:v=>messages.push(v)}}}}
+ globalThis.innerWidth=1200
+ globalThis.innerHeight=800
+ const host=connect({getPet:()=>({}),target:{},size:{value:132},dust:{},reset(){},sample(){}})
+ window.atashi.move(500,350,false,true)
+ host.report(500,350,0)
+ host.report(500,350,50)
+ host.report(500,350,120)
+ host.report(548,350,130)
+ host.report(500,350,180)
+ host.report(500,210,200)
+ host.report(500,350,250)
+ window.atashi.configure(132,true,false,true,0)
+ host.report(500,350,260)
+ assert.deepEqual(messages,[true,true,false,true,false,true,false])
+})

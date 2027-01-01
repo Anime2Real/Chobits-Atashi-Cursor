@@ -251,6 +251,7 @@ function frame(now){
  })
  if(!desktop||host.trail)trail(dt,star.position.x+w/2,h/2-star.position.y,k,burst,night)
  renderer.render(scene,camera)
+ if(desktop)host.report(star.position.x+w/2,h/2-star.position.y,now)
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

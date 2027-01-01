@@ -6,7 +6,7 @@ final class Overlay: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
+final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler, NSMenuDelegate {
     let testing = CommandLine.arguments.contains("--check")
     let defaults = UserDefaults.standard
     let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -18,6 +18,9 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         config.mediaTypesRequiringUserActionForPlayback = []
         return WKWebView(frame: .zero, configuration: config)
     }()
+    let pointer = Pointer()
+    var replaceCursor = true, trackingMenu = false, sawCoverage = false
+    var coveredAt = -Double.infinity, movedAt = -Double.infinity
     var distance = 48
     var height = 132, trail = true, audio = false, hidden = false
     var timer: Timer?
@@ -28,7 +31,8 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !testing {
-            defaults.register(defaults: ["height":132,"trail":true,"distance":48])
+            defaults.register(defaults: ["height":132,"trail":true,"distance":48,"replaceCursor":true])
+            replaceCursor = defaults.bool(forKey:"replaceCursor")
             distance = defaults.integer(forKey:"distance")
             height = defaults.integer(forKey:"height")
             trail = defaults.bool(forKey:"trail")
@@ -47,6 +51,12 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         view.setValue(false, forKey:"drawsBackground")
         view.underPageBackgroundColor = .clear
         view.navigationDelegate = self
+        view.configuration.userContentController.add(self,name:"starCoverage")
+        let events=NSWorkspace.shared.notificationCenter
+        for note in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification,
+                     NSWorkspace.screensDidSleepNotification] {
+            events.addObserver(self,selector:#selector(resetPointer),name:note,object:nil)
+        }
         panel.contentView = view
         panel.setFrame(screen().frame, display:false)
         panel.orderFrontRegardless()
@@ -62,6 +72,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 
     func menu() {
         let m = NSMenu()
+        m.delegate=self
         func item(_ title:String,_ key:String,_ checked:Bool=false) {
             let i = m.addItem(withTitle:title,action:#selector(selectItem(_:)),keyEquivalent:"")
             i.target = self
@@ -92,6 +103,11 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 i.state = distance == n ? .on : .off
             }
             offset.submenu=distances
+            if pointer.available {
+                item("移动时隐藏系统光标","cursor",replaceCursor)
+            } else {
+                m.addItem(withTitle:"系统不支持隐藏光标",action:nil,keyEquivalent:"")
+            }
             item("星光拖尾","trail",trail)
             item("互动音效","audio",audio)
         }
@@ -109,6 +125,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             if hidden { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
             updateTimer()
         case "offset": distance=sender.tag
+        case "cursor": replaceCursor.toggle();resetPointer()
         case "trail": trail.toggle()
         case "audio": audio.toggle()
         case "jump","toss":
@@ -117,6 +134,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         default: if let n=Int(key){height=n}
         }
         if !testing {
+            defaults.set(replaceCursor,forKey:"replaceCursor")
             defaults.set(distance,forKey:"distance")
             defaults.set(height,forKey:"height")
             defaults.set(trail,forKey:"trail")
@@ -130,7 +148,30 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         previous=nil
         if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(hidden),\(distance))") }
     }
+    @objc func resetPointer() {
+        movedAt = -Double.infinity
+        coveredAt = -Double.infinity
+        pointer.restore()
+    }
+    func applicationWillTerminate(_ notification: Notification) { resetPointer() }
+    func menuWillOpen(_ menu: NSMenu) { trackingMenu=true;resetPointer() }
+    func menuDidClose(_ menu: NSMenu) { trackingMenu=false;resetPointer() }
+    func userContentController(_ controller:WKUserContentController,didReceive msg:WKScriptMessage) {
+        guard msg.frameInfo.isMainFrame, msg.name=="starCoverage" else { return }
+        if testing && msg.body as? Bool == true { sawCoverage=true }
+        coveredAt = msg.body as? Bool == true ? ProcessInfo.processInfo.systemUptime : -Double.infinity
+        updateCursor()
+    }
+    func updateCursor() {
+        let now=ProcessInfo.processInfo.systemUptime
+        // Expire on a stalled web process, and restore at rest even at zero offset.
+        let live = now-coveredAt < 0.32 && now-movedAt < 1.6
+        pointer.replace(!testing && live && ready && replaceCursor && !hidden && !trackingMenu
+            && panel.isVisible && panel.occlusionState.contains(.visible)
+            && panel.screen?.visibleFrame.contains(NSEvent.mouseLocation)==true)
+    }
     func updateTimer() {
+        resetPointer()
         timer?.invalidate()
         guard ready && !hidden && !testing else {return}
         let t=Timer(timeInterval:1/60,repeats:true){ [weak self] _ in self?.poll() }
@@ -139,8 +180,10 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         timer=t
     }
     func poll() {
+        defer { updateCursor() }
         guard !busy && !hidden && ready else {return}
         let point=NSEvent.mouseLocation
+        if let previous,point != previous {movedAt=ProcessInfo.processInfo.systemUptime}
         let down=NSEvent.pressedMouseButtons & 1 != 0
         if point==previous && down==pressed {return}
         let frame=screen().frame
@@ -182,6 +225,11 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         guard !hidden && panel.isVisible else {exit(8)}
         guard let option=status.menu?.item(withTitle:"鼠标偏移距离")?.submenu?.item(withTag:0) else {exit(10)}
         selectItem(option)
+        if pointer.available {
+            select("cursor")
+            guard !replaceCursor else {exit(11)}
+            select("cursor")
+        }
         select("96")
         select("trail")
         select("toss")
@@ -213,6 +261,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                     print("alpha",bitmap.colorAt(x:0,y:0)?.alphaComponent as Any,bitmap.colorAt(x:bitmap.pixelsWide/2,y:bitmap.pixelsHigh/2)?.alphaComponent as Any)
                     guard bitmap.colorAt(x:0,y:0)?.alphaComponent == 0,
                           (bitmap.colorAt(x:bitmap.pixelsWide/2,y:bitmap.pixelsHigh/2)?.alphaComponent ?? 0)>0.9 else { exit(6) }
+                    guard self.sawCoverage && self.coveredAt == -Double.infinity else {exit(12)}
                     self.checkMenu()
                 }
             }

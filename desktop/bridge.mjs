@@ -3,7 +3,15 @@
 export function connect({sample,target,size,getPet,sound,dust,reset}){
  let initialized=false,side=1,enabled=false,start=null
  let px=0,py=0,from=0,to=0,elapsed=0
- const config={trail:true,paused:false,distance:48,offset:0,
+ let covered=false,reportedAt=-Infinity
+ const config={report(x,y,now){
+  // Report the actual rendered centre, including toss, hug and return motion.
+  const next=initialized&&!config.paused&&Math.hypot(px-x,py-y)<size.value*.10
+  if(next===covered&&(!next||now-reportedAt<100))return
+  covered=next
+  reportedAt=now
+  window.webkit?.messageHandlers?.starCoverage?.postMessage(covered)
+ },trail:true,paused:false,distance:48,offset:0,
   step(dt){
    if(!initialized)return
    sample(px,py,performance.now()/1000)
