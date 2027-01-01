@@ -1,16 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>org.anime2real.atashi</string>
-<key>CFBundleExecutable</key><string>Atashi</string>
-<key>CFBundleName</key><string>Atashi</string>
-<key>CFBundleIconFile</key><string>Atashi</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>3.0.0</string>
-<key>CFBundleVersion</key><string>6</string>
-<key>AtashiRelease</key><string>3.0.0-rc.2</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
-<key>LSUIElement</key><true/>
-<key>LSMultipleInstancesProhibited</key><true/>
-<key>NSHighResolutionCapable</key><true/>
-</dict></plist>
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>org.anime2real.atashi</string>
+	<key>CFBundleExecutable</key>
+	<string>Atashi</string>
+	<key>CFBundleName</key>
+	<string>Atashi</string>
+	<key>CFBundleIconFile</key>
+	<string>Atashi</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>3.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>7</string>
+	<key>AtashiRelease</key>
+	<string>3.0.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>LSMultipleInstancesProhibited</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>

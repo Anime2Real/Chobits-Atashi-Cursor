@@ -59,13 +59,13 @@ Quit any older copy before upgrading. Checksums are available on the release pag
 
 | Platform | Download | Requirements and setup |
 | --- | --- | --- |
-| **macOS** | [v3.0.0-rc.2 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-rc.2/Atashi-v3.0.0-rc.2-macOS-arm64.zip) | Apple Silicon, macOS 14 or later. Unzip, move Atashi.app to Applications and open it. |
-| **Windows** | [v3.0.0-preview.2 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Windows-x64.zip) | x64. Extract the entire folder and run Atashi.exe alongside its resources. |
-| **Ubuntu** | [v3.0.0-preview.2 · DEB](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Ubuntu-amd64.deb) | amd64. Launch from the applications menu. X11 supports desktop tracking. Wayland uses a separate window. |
+| **macOS** | [v3.0.0 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0/Atashi-v3.0.0-macOS-arm64.zip) | Apple Silicon, macOS 14 or later. Unzip, move Atashi.app to Applications and open it. |
+| **Windows** | [v3.0.0 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0/Atashi-v3.0.0-Windows-x64.zip) | x64. Extract the entire folder and run Atashi.exe alongside its resources. |
+| **Ubuntu** | [v3.0.0 · DEB](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0/Atashi-v3.0.0-Ubuntu-amd64.deb) | amd64. Launch from the applications menu. X11 supports desktop tracking. Wayland uses a separate window. |
 
 The macOS app is signed with Developer ID and notarized by Apple. Starting with the stable 3.0.0 release, the Windows executable and DLLs are signed with a Certum certificate. The Ubuntu package is unsigned and includes a SHA-256 checksum. Windows and Ubuntu have yet to be tested on target hardware.
 
-[macOS checksums](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2) · [Windows and Ubuntu checksums](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-preview.2) · [All releases](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
+[macOS checksums](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0) · [Windows and Ubuntu checksums](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0) · [All releases](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
 
 ### Desktop tips
 

@@ -59,13 +59,13 @@
 
 | 環境 | ダウンロード | 動作環境とインストール |
 | --- | --- | --- |
-| **macOS** | [v3.0.0-rc.2 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-rc.2/Atashi-v3.0.0-rc.2-macOS-arm64.zip) | Apple Silicon、macOS 14 以降。展開した Atashi.app を「アプリケーション」に移して起動します。 |
-| **Windows** | [v3.0.0-preview.2 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Windows-x64.zip) | x64。すべて展開し、同じフォルダーのファイルを移動せずに Atashi.exe を起動します。 |
-| **Ubuntu** | [v3.0.0-preview.2 · DEB](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Ubuntu-amd64.deb) | amd64。インストール後、アプリメニューから起動します。X11 ではデスクトップ上で追従し、Wayland では専用ウィンドウで動きます。 |
+| **macOS** | [v3.0.0 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0/Atashi-v3.0.0-macOS-arm64.zip) | Apple Silicon、macOS 14 以降。展開した Atashi.app を「アプリケーション」に移して起動します。 |
+| **Windows** | [v3.0.0 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0/Atashi-v3.0.0-Windows-x64.zip) | x64。すべて展開し、同じフォルダーのファイルを移動せずに Atashi.exe を起動します。 |
+| **Ubuntu** | [v3.0.0 · DEB](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0/Atashi-v3.0.0-Ubuntu-amd64.deb) | amd64。インストール後、アプリメニューから起動します。X11 ではデスクトップ上で追従し、Wayland では専用ウィンドウで動きます。 |
 
 macOS 版は Developer ID で署名し、Apple の公証を取得しています。正式版 3.0.0 以降、Windows 版の実行ファイルと DLL はすべて Certum の証明書で署名されています。Ubuntu 版は未署名で、SHA-256 で検証できます。Windows 版と Ubuntu 版は実機での動作未確認です。
 
-[macOS のチェックサム](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2) · [Windows / Ubuntu のチェックサム](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-preview.2) · [すべてのリリース](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
+[macOS のチェックサム](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0) · [Windows / Ubuntu のチェックサム](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0) · [すべてのリリース](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
 
 ### デスクトップでの使い方
 

@@ -1,11 +1,11 @@
 # Atashi · macOS 桌面版
 
-macOS 版 `v3.0.0-rc.2`，支持 Apple Silicon 和 macOS 14 及以上版本。已使用 Developer ID 签名并通过 Apple 公证。
+macOS 版 `v3.0.0`，支持 Apple Silicon 和 macOS 14 及以上版本。已使用 Developer ID 签名并通过 Apple 公证。
 
-[下载 macOS 版和校验文件](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2)。将 ZIP 和同名的 .sha256 文件放在同一目录后运行
+[下载 macOS 版和校验文件](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0)。将 ZIP 和同名的 .sha256 文件放在同一目录后运行
 
 ```sh
-shasum -a 256 -c Atashi-v3.0.0-rc.2-macOS-arm64.zip.sha256
+shasum -a 256 -c Atashi-v3.0.0-macOS-arm64.zip.sha256
 ```
 
 退出旧版后，解压并将 Atashi 拖入「应用程序」再打开。菜单栏的星形图标可显示当前版本。

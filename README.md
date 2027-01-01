@@ -59,13 +59,13 @@
 
 | 平台 | 下载 | 系统要求与安装 |
 | --- | --- | --- |
-| **macOS** | [v3.0.0-rc.2 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-rc.2/Atashi-v3.0.0-rc.2-macOS-arm64.zip) | Apple Silicon，macOS 14 及以上。解压后将 Atashi.app 拖到「应用程序」并打开 |
-| **Windows** | [v3.0.0-preview.2 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Windows-x64.zip) | x64。完整解压后运行 Atashi.exe，保留同目录的资源文件 |
-| **Ubuntu** | [v3.0.0-preview.2 · DEB](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Ubuntu-amd64.deb) | amd64。安装后从应用菜单启动。X11 支持桌面跟随，Wayland 使用独立窗口 |
+| **macOS** | [v3.0.0 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0/Atashi-v3.0.0-macOS-arm64.zip) | Apple Silicon，macOS 14 及以上。解压后将 Atashi.app 拖到「应用程序」并打开 |
+| **Windows** | [v3.0.0 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0/Atashi-v3.0.0-Windows-x64.zip) | x64。完整解压后运行 Atashi.exe，保留同目录的资源文件 |
+| **Ubuntu** | [v3.0.0 · DEB](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0/Atashi-v3.0.0-Ubuntu-amd64.deb) | amd64。安装后从应用菜单启动。X11 支持桌面跟随，Wayland 使用独立窗口 |
 
 macOS 版已通过 Developer ID 签名和 Apple 公证。从 3.0.0 正式版起，Windows 主程序和 DLL 均使用 Certum 证书签名。Ubuntu 包未签名，可用 SHA-256 校验。Windows 和 Ubuntu 版尚未做实机运行测试。
 
-[macOS 安装与校验](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2) · [Windows / Ubuntu 安装与校验](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-preview.2) · [全部版本](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
+[macOS 安装与校验](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0) · [Windows / Ubuntu 安装与校验](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0) · [全部版本](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
 
 ### 桌面上怎么用
 
