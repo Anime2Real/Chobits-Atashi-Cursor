@@ -11,7 +11,7 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
   covered=next
   reportedAt=now
   window.webkit?.messageHandlers?.starCoverage?.postMessage(covered)
- },trail:true,paused:false,distance:48,offset:0,offsetY:0,
+ },trail:true,paused:false,distance:48,verticalGap:24,offset:0,offsetY:0,
   step(dt){
    if(!initialized)return
    sample(px,py,performance.now()/1000)
@@ -22,11 +22,13 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
    const held=pet.hug>.85&&target.idle>=.38&&!target.drag
    let goal=0,goalY=0
    if(held&&d>0){
-    // The pointer marks the text line. Leave space for the feet and shadow
-    // above it, or for the hood below it when near the menu bar.
     const margin=height*.52
     goal=px+d+margin<=innerWidth||px<innerWidth/2?d:-d
-    const gap=24
+   }
+   if(held&&config.verticalGap>0){
+    // The pointer marks the text line. Leave space for the feet and shadow
+    // above it, or for the hood below it when near the menu bar.
+    const gap=Math.min(config.verticalGap,Math.max(py-height-40,innerHeight-py-height,0))
     const above=py-height/2-gap
     const below=py+height/2+gap
     const center=above>=height/2+40||below+height/2>innerHeight?above:below
@@ -43,7 +45,7 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
     elapsed=0
    }
    elapsed+=dt
-   const u=Math.min(1,elapsed/(to===0 ? .12 : .32))
+   const u=Math.min(1,elapsed/(to===0&&toY===0 ? .12 : .32))
    const ease=u*u*(3-2*u)
    config.offset=from+(to-from)*ease
    config.offsetY=fromY+(toY-fromY)*ease
@@ -51,9 +53,10 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
   }
  }
  window.atashi={
-  configure(height,trail,audio,paused,distance=48){
+  configure(height,trail,audio,paused,distance=48,verticalGap=distance===0?0:24){
    size.value=height
    config.distance=distance
+   config.verticalGap=verticalGap
    if(!trail)dust.width=dust.width
    config.trail=trail
    config.paused=paused
@@ -87,7 +90,7 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
   inspect(){
    const {x,y,hug,air,fx}=getPet()
    return {x:x+config.offset,y:y+config.offsetY,hug,air,kind:fx.kind,drag:target.drag,trail:config.trail,
-    offset:config.offset,distance:config.distance,size:+size.value,paused:config.paused,frames:config.frames||0}
+    offset:config.offset,distance:config.distance,verticalGap:config.verticalGap,size:+size.value,paused:config.paused,frames:config.frames||0}
   }
  }
  return config

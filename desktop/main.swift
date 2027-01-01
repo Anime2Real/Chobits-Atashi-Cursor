@@ -22,6 +22,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     var replaceCursor = true, trackingMenu = false, sawCoverage = false
     var coveredAt = -Double.infinity, movedAt = -Double.infinity
     var distance = 48
+    var verticalGap = 24
     var height = 132, trail = true, audio = false, hidden = false
     var timer: Timer?
     var previous: NSPoint?
@@ -34,6 +35,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             defaults.register(defaults: ["height":132,"trail":true,"distance":48,"replaceCursor":true])
             replaceCursor = defaults.bool(forKey:"replaceCursor")
             distance = defaults.integer(forKey:"distance")
+            verticalGap = defaults.object(forKey:"verticalGap") as? Int ?? (distance == 0 ? 0 : 24)
             height = defaults.integer(forKey:"height")
             trail = defaults.bool(forKey:"trail")
             audio = defaults.bool(forKey:"audio")
@@ -93,16 +95,22 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             }
             m.addItem(.separator())
             let offset = m.addItem(withTitle:"鼠标偏移距离",action:nil,keyEquivalent:"")
-            let distances = NSMenu()
-            for n in [0,24,48,72,96,120] {
-                let title = n == 0 ? "0 pt · 对齐指针" : "\(n) pt" + (n == 48 ? " · 默认" : "")
-                let i=distances.addItem(withTitle:title,action:#selector(selectItem(_:)),keyEquivalent:"")
-                i.target=self
-                i.representedObject="offset"
-                i.tag=n
-                i.state = distance == n ? .on : .off
+            let axes = NSMenu()
+            offset.submenu=axes
+            func axis(_ title:String,_ key:String,_ current:Int,_ standard:Int,_ values:[Int]) {
+                let options=NSMenu()
+                axes.addItem(withTitle:title,action:nil,keyEquivalent:"").submenu=options
+                for n in values {
+                    let label = "\(n) pt" + (n == 0 ? " · 不偏移" : n == standard ? " · 默认" : "")
+                    let i=options.addItem(withTitle:label,action:#selector(selectItem(_:)),keyEquivalent:"")
+                    i.target=self
+                    i.representedObject=key
+                    i.tag=n
+                    i.state = current == n ? .on : .off
+                }
             }
-            offset.submenu=distances
+            axis("水平距离","offset",distance,48,[0,24,48,72,96,120])
+            axis("竖直留白","verticalGap",verticalGap,24,[0,12,24,36,48,72,96,120])
             if pointer.available {
                 item("移动时隐藏系统光标","cursor",replaceCursor)
             } else {
@@ -125,6 +133,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             if hidden { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
             updateTimer()
         case "offset": distance=sender.tag
+        case "verticalGap": verticalGap=sender.tag
         case "cursor": replaceCursor.toggle();resetPointer()
         case "trail": trail.toggle()
         case "audio": audio.toggle()
@@ -136,6 +145,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         if !testing {
             defaults.set(replaceCursor,forKey:"replaceCursor")
             defaults.set(distance,forKey:"distance")
+            defaults.set(verticalGap,forKey:"verticalGap")
             defaults.set(height,forKey:"height")
             defaults.set(trail,forKey:"trail")
             defaults.set(audio,forKey:"audio")
@@ -146,7 +156,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
 
     func configure() {
         previous=nil
-        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(hidden),\(distance))") }
+        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(hidden),\(distance),\(verticalGap))") }
     }
     @objc func resetPointer() {
         movedAt = -Double.infinity
@@ -223,8 +233,14 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         guard hidden && !panel.isVisible else {exit(7)}
         select("toggle")
         guard !hidden && panel.isVisible else {exit(8)}
-        guard let option=status.menu?.item(withTitle:"鼠标偏移距离")?.submenu?.item(withTag:0) else {exit(10)}
-        selectItem(option)
+        func choose(_ axis:String,_ value:Int) {
+            guard let option=status.menu?.item(withTitle:"鼠标偏移距离")?.submenu?
+                .item(withTitle:axis)?.submenu?.item(withTag:value) else {exit(10)}
+            selectItem(option)
+        }
+        choose("水平距离",0)
+        guard verticalGap == 24 else {exit(12)}
+        choose("竖直留白",36)
         if pointer.available {
             select("cursor")
             guard !replaceCursor else {exit(11)}
@@ -235,6 +251,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         select("toss")
         view.evaluateJavaScript("atashi.inspect()"){ result,_ in
             guard let state=result as? [String:Any], state["size"] as? Int==96,state["distance"] as? Int==0,
+                  state["verticalGap"] as? Int==36,
                   state["trail"] as? Bool==false, state["kind"] as? String=="toss" else {exit(9)}
             print("Menu checks passed")
             select("quit")

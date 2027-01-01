@@ -94,3 +94,18 @@ test('desktop clears the pointer line above or below, then returns to the raw po
   assert.equal(host.offsetY,0)
  }
 })
+
+test('desktop horizontal and vertical parking can be disabled independently',()=>{
+ globalThis.window={}
+ globalThis.innerWidth=1200
+ globalThis.innerHeight=800
+ const pet={hug:1},target={idle:2}
+ const host=connect({getPet:()=>pet,target,size:{value:132},dust:{},reset(){},sample(){}})
+ window.atashi.move(600,400,false,true)
+ for(const [dx,gap] of [[0,36],[72,36],[72,0],[0,0]]){
+  window.atashi.configure(132,true,false,false,dx,gap)
+  assert.equal(host.place(.4),dx)
+  const expected=gap?132*48/340-66-gap:0
+  assert(Math.abs(host.offsetY-expected)<.001)
+ }
+})
