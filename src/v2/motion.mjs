@@ -6,11 +6,11 @@ export const wrap=a=>atan2(sin(a),cos(a))
 const damp=(a,b,k,dt)=>a+(b-a)*(1-exp(-k*dt))
 export class Follower {
  constructor(x,y){
-  Object.assign(this,{x,y,yaw:0,turn:0,run:0,phase:0,speed:0,push:0,brake:0,lift:0,hug:0,wait:1,air:0,jump:1})
+  Object.assign(this,{x,y,yaw:0,turn:0,run:0,phase:0,speed:0,push:0,brake:0,lift:0,wind:0,hug:0,wait:1,air:0,jump:1})
  }
  step(dt,star,k,w,h){
   const dx=star.x-this.x,dy=star.y-this.y,dist=hypot(dx,dy)
-  const moving=star.idle<.22&&!(this.hug>.9&&hypot(dx,dy-48*k)<8*k)
+  const moving=star.idle<.38&&!(this.hug>.9&&hypot(dx,dy-48*k)<8*k)
   this.jump+=dt
   this.air=this.jump<.6?sin(this.jump*PI/.6):0
   // Maintain a radial following distance. Changing direction never changes
@@ -42,7 +42,14 @@ export class Follower {
   this.brake=damp(this.brake,Math.max(0,-this.push),15,dt)
   this.speed=damp(this.speed,velocity,16,dt)
   this.phase=(this.phase+2*PI*travel/(k*stride(this.speed))*(1-this.air))%(2*PI)
-  this.lift=damp(this.lift,ease((this.speed-60)/560),9,dt)
+  // A short hesitation should not fold the ears back to their resting
+  // shape. Drive the wind envelope only from pursuit, never the closing
+  // steps that bring the star to the chest.
+  const pursuing=this.wait===0&&(star.idle<.14||dist>310*k)
+  const wind=pursuing?ease((this.speed-60)/560):0
+  const response=wind>this.wind?10:this.wait>0?7:1.35
+  this.wind=damp(this.wind,wind,response,dt)
+  this.lift=damp(this.lift,this.wind,12,dt)
   const catchable=close===1&&Math.abs(this.yaw)<.16&&this.jump>.6&&hypot(dx,dy-48*k)<10*k
   this.hug=damp(this.hug,catchable?1:0,catchable?12:30,dt)
  }

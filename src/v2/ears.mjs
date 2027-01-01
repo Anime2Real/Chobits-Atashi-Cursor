@@ -35,7 +35,8 @@ export class EarChain {
    p.set(cos(a)*p.x+sin(a)*p.z,p.y,-sin(a)*p.x+cos(a)*p.z)
    if(!this.ready||i===0){last[i].copy(p);q[i].copy(p);continue}
    // Damped Verlet in the moving body frame. Tips retain more momentum.
-   const inertia=exp(-dt*(21-9*u))
+   const settling=MathUtils.smoothstep(f.wait,0,.25)*(1-f.air)
+   const inertia=exp(-dt*(21-9*u+settling*13*u))
    delta.subVectors(q[i],last[i]).multiplyScalar(inertia)
    last[i].copy(q[i])
    const spring=46-29*u
@@ -64,6 +65,14 @@ export class EarChain {
   for(let i=1;i<links;i++){
    delta.addVectors(offset[i-1],offset[i+1]).multiplyScalar(.5)
    offset[i].lerp(delta,.45)
+  }
+  // The last rings converge rapidly. Spread tip deflection over the lobe
+  // instead of letting the final short segment bend the silhouette sharply.
+  const start=links-3
+  for(let i=start+1;i<links;i++){
+   const u=(this.sections[i].u-this.sections[start].u)/(1-this.sections[start].u)
+   delta.lerpVectors(offset[start],offset[links],u)
+   offset[i].lerp(delta,.82)
   }
  }
 }

@@ -46,3 +46,24 @@ test('ear roots stay pinned, tips respond independently and settle after reversa
  assert(asymmetry>3)
  for(const c of actor.chains)assert(c.offset.at(-1).length()<1)
 })
+
+test('short pauses preserve ear carry, closing steps do not relaunch the tips',()=>{
+ const actor=rig(),f=new Follower(200,310)
+ const tipHeights=[]
+ let previousLift=1
+ for(let i=0;i<600;i++){
+  // Four 200 ms strokes interrupted by 400 ms rests, then a full stop.
+  const j=i%72
+  const x=360+Math.min(4,Math.floor(i/72)+Math.min(j/24,1))*155
+  const idle=(i>=240?i-240:Math.max(0,j-24))*dt
+  f.step(dt,{x,y:310,idle},.65,1300,700)
+  actor.update(f,i*dt,dt)
+  if(i>=144&&i<216)tipHeights.push(actor.chains[0].nodes.at(-1).y)
+  if(i>=288){
+   assert(f.lift<=previousLift+1e-6)
+   previousLift=f.lift
+  }
+ }
+ assert(Math.max(...tipHeights)-Math.min(...tipHeights)<30)
+ assert(f.hug>.99&&f.lift<.001)
+})
