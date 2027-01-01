@@ -1,0 +1,49 @@
+name: Sign Atashi for macOS
+on:
+  workflow_dispatch:
+    inputs:
+      save_artifact:
+        description: Save signed ZIP for repository readers
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: [desktop/Info.plist]
+permissions:
+  contents: read
+concurrency:
+  group: atashi-apple-signing
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    environment: apple-signing
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Sign, notarize and verify the extracted ZIP
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          MAC_CERTS_BASE64: ${{ secrets.MAC_CERTS_BASE64 }}
+          MAC_CERTS_PASSWORD: ${{ secrets.MAC_CERTS_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash desktop/sign-ci.sh
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' || inputs.save_artifact
+        with:
+          name: Atashi-macOS-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            dist/Atashi-v*-macOS-*.zip
+            dist/Atashi-v*-macOS-*.zip.sha256

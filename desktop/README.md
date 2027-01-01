@@ -33,6 +33,17 @@ bash desktop/verify.sh
 open dist/Atashi.app
 ```
 
+默认构建使用本机临时签名。正式构建需要 Developer ID Application 身份和已配置的 notarytool 钥匙串配置。运行 `bash desktop/sign-local.sh` 会自动选取唯一的签名身份并使用 `atashi-notary`。可用 `CODESIGN_IDENTITY` 指定证书指纹，用 `ATASHI_NOTARY_PROFILE` 指定其他配置名。
+
+## macOS 云端签名
+
+GitHub Actions 的 Sign Atashi for macOS 工作流在 main 上修改 desktop/Info.plist 时自动运行，也可从 Actions 手动选择 main 运行。只在限制为 main 分支的 apple-signing 环境中配置以下 Secrets。
+
+- MAC_CERTS_BASE64 和 MAC_CERTS_PASSWORD 分别保存加密的单份 Developer ID Application 身份（PKCS#12 的 Base64）和导出密码。
+- APPLE_ID、APPLE_TEAM_ID 和 APPLE_APP_SPECIFIC_PASSWORD 用于 Apple 公证。请使用专用的 App 密码。
+
+工作流先运行测试，在临时钥匙串中导入证书，启用 Hardened Runtime 和可信时间戳。Apple 接受公证后，脚本装订票据并解压最终 ZIP，验证签名、团队、Gatekeeper 和应用自检。任一步失败均停止。自动构建通过后保存 ZIP 和 SHA-256 校验文件 7 天，手动测试默认不保存产物。工作流不更新 Releases 或下载页。公开仓库的 Actions 产物可由有读取权限的用户下载。
+
 菜单栏的星形图标可以隐藏或显示角色、切换大小、开关星光与音效、触发跳跃和抛星、退出。首次启动默认高度为 112 pt，另有小（96 pt）、中（132 pt）、大（184 pt）三档。升级时保留已保存的大小。大小、星光和音效设置保存在本机。音效默认关闭。「登录时启动」默认关闭，可通过菜单栏注册 macOS 登录项。如果系统要求批准，请按菜单提示前往系统设置。建议先将应用移到固定位置再开启。
 
 「透明度」可选 50%、70%、85% 或 100%（默认）。「避让菜单栏和 Dock」默认开启，指针进入系统预留区域或展开 Atashi 菜单时，整个角色与星光淡至所选值的 16%，系统指针恢复。自动隐藏的 Dock 可能不占用系统预留区域。
