@@ -107,7 +107,7 @@ function glowBrush(night){
  return stamp
 }
 
-export function stardust(canvas){
+export function stardust(canvas,tile){
  const c=canvas.getContext('2d'),path=new LightPath(),bursts=[]
  const brushes=[glowBrush(false),glowBrush(true)]
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -120,7 +120,7 @@ export function stardust(canvas){
  }
  let width,height,painted=false
  return (dt,x,y,k,burst,night)=>{
-  const scale=canvas.width/innerWidth
+  const scale=tile?1:canvas.width/innerWidth
   c.setTransform(scale,0,0,scale,0,0)
   if(painted)c.clearRect(0,0,innerWidth,innerHeight)
   painted=false
@@ -130,7 +130,22 @@ export function stardust(canvas){
    if(reduced.matches)return
   }
   path.step(dt,x,y,k)
-  if(!path.points.length&&!bursts.length&&!burst)return
+  if(burst)bursts.push({x,y,age:0})
+  if(!path.points.length&&!bursts.length){
+   if(tile&&canvas.width>1){
+    canvas.width=canvas.height=1
+    width=height=1
+   }
+   return
+  }
+  let left=0,top=0
+  if(tile){
+   const bounds=tile(path.points,bursts,k,innerWidth,innerHeight)
+   if(bounds.width>canvas.width)canvas.width=width=bounds.width
+   if(bounds.height>canvas.height)canvas.height=height=bounds.height
+   left=bounds.l;top=bounds.t
+   canvas.style.transform='translate3d('+left+'px,'+top+'px,0)'
+  }
   painted=true
   const stamp=brushes[+night]
   c.shadowBlur=0
@@ -141,12 +156,11 @@ export function stardust(canvas){
    c.globalAlpha=fade*(night ? .12 : .19)
    // Preserve the length of the glow along the path at every heading.
    c.setTransform(scale*p.tx,scale*p.ty,-scale*p.ty*trailWidth,scale*p.tx*trailWidth,
-    scale*p.x,scale*(p.y+18*k*u*u))
+    scale*p.x-left,scale*(p.y+18*k*u*u)-top)
    c.drawImage(stamp,-r,-r,2*r,2*r)
   }
-  c.setTransform(scale,0,0,scale,0,0)
+  c.setTransform(scale,0,0,scale,-left,-top)
   c.globalCompositeOperation='source-over'
-  if(burst)bursts.push({x,y,age:0})
   for(const b of bursts){
    b.age+=dt
    const u=Math.min(1,b.age/.74),r=k*(80+132*(1-(1-u)**3))

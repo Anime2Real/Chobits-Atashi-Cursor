@@ -1,3 +1,4 @@
+import {localStage,trailTile} from '../../desktop/viewport.mjs'
 import {connect,desktopFPS} from '../../desktop/bridge.mjs'
 const desktop=typeof ATASHI_DESKTOP!=='undefined'&&ATASHI_DESKTOP
 import {Cues,soundSwitch,stardust} from './effects.mjs'
@@ -38,6 +39,7 @@ const star=sprite(g=>{
  g.beginPath();g.moveTo(-60,-22);g.lineTo(-25,-28);g.lineTo(-10,-57);g.stroke()
 })
 star.renderOrder=2
+const focusStage=desktop?localStage(renderer,camera,star):null
 const hearts=[],sparks=[]
 for(let i=0;i<3;i++){
  const heart=sprite(g=>{
@@ -54,7 +56,7 @@ for(let i=0;i<3;i++){
 }
 const target={x:0,y:0,idle:0}
 let w,h,dpr,pet,last=performance.now(),clock=0,auto=true,intro=true
-const dust=$('dust'),trail=stardust(dust),playSound=soundSwitch($('sound')),cues=new Cues()
+const dust=$('dust'),trail=stardust(dust,desktop?trailTile:null),playSound=soundSwitch($('sound')),cues=new Cues()
 let night=false
 $('night').onclick=()=>{
  night=!night
@@ -97,8 +99,9 @@ function background(){
 }
 function resize(){
  w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio,desktop?1:2)
- renderer.setPixelRatio(dpr);renderer.setSize(w,h)
- dust.width=w*dpr;dust.height=h*dpr;dust.style.width=w+'px';dust.style.height=h+'px'
+ if(!desktop){renderer.setPixelRatio(dpr);renderer.setSize(w,h)}
+ if(desktop){dust.width=dust.height=1;dust.style.inset='0 auto auto 0'}
+ else{dust.width=w*dpr;dust.height=h*dpr;dust.style.width=w+'px';dust.style.height=h+'px'}
  if(!desktop){sky.width=w*dpr;sky.height=h*dpr;background()}
  Object.assign(camera,{left:-w/2,right:w/2,top:h/2,bottom:-h/2})
  camera.updateProjectionMatrix()
@@ -170,9 +173,14 @@ canvas.onwheel=e=>{
  if(target.preview||show||auto){intro=false;mode(false)}
  if(!pet.fx.kind)pet.fx.start('toss',Math.sign(e.deltaY))
 }
-let host,frameID=0,deadline=0
+let host,frameID=0,deadline=0,sleepTimer=0
 function wake(){
  deadline=0
+ if(sleepTimer){
+  clearTimeout(sleepTimer)
+  sleepTimer=0
+  frameID=0
+ }
  if(host.paused){
   cancelAnimationFrame(frameID)
   frameID=0
@@ -225,7 +233,10 @@ function frame(now){
  while(pending>=tick){
   pending-=tick
   pet.step(tick,target,k,w,h)
-  actor.update(pet,clock-pending,tick,host)
+  // Once the pose has settled, sample breathing at the display rate. Keep
+  // the follower clock and every active spring transition at 120 Hz.
+  if(!desktop||pending<tick||pet.rest.sleep<.995||target.idle<1.5||pet.fx.kind||pet.pendingJump||pet.jump<.9)
+   actor.update(pet,clock-pending,tick,host)
  }
  const offset=desktop?host.place(dt):0
  const offsetY=desktop?host.offsetY:0
@@ -265,8 +276,17 @@ function frame(now){
   burst ||= kind==='catch'||kind==='toss'
  })
  if(!desktop||host.trail)trail(dt,star.position.x+w/2,h/2-star.position.y,k,burst,night)
+ if(desktop)focusStage(w,h,x,y,k)
  renderer.render(scene,camera)
  if(desktop)host.report(star.position.x+w/2,h/2-star.position.y,now)
- frameID=requestAnimationFrame(frame)
+ // Skip empty refresh callbacks between settled frames. Mouse events and
+ // actions cancel this wait immediately through wake().
+ const delay=desktop?deadline-performance.now()-18:0
+ if(delay>18){
+  sleepTimer=setTimeout(()=>{
+   sleepTimer=0
+   frameID=requestAnimationFrame(frame)
+  },delay)
+ }else frameID=requestAnimationFrame(frame)
 }
 frameID=requestAnimationFrame(frame)

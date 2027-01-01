@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {viewport,fits,trailTile,localStage} from '../../desktop/viewport.mjs'
 import {connect,desktopFPS} from '../../desktop/bridge.mjs'
 
 test('desktop pointer preserves clicks, drag, edge switching and pause',()=>{
@@ -174,4 +175,59 @@ test('desktop frame limits follow the settled pose and yield to interaction',()=
  pet.pendingJump=false
  target.idle=0
  assert.equal(fps(),60)
+})
+
+test('desktop viewport preserves pixel alignment and contains held and tossed stars',()=>{
+ for(const h of [96,112,132,184]){
+  const k=h/340
+  for(const x of [0,0.49,300.7,1400]){
+   const tile=viewport(x,226.5,k)
+   assert(Number.isInteger(tile.left)&&Number.isInteger(tile.top))
+   assert(tile.side<500)
+   for(const dx of [-134,0,134])for(const dy of [-238,0,106])
+    assert(fits(tile,x+k*dx,226.5+k*dy,129*k))
+   assert(!fits(tile,x+tile.side,226.5,129*k))
+  }
+ }
+})
+
+test('trail tiles include distant glints and bursts without clipping visible edges',()=>{
+ for(const k of [96/340,184/340]){
+  for(const x of [0,420,2048]){
+   const dots=[{x,y:10},{x:x+80,y:210}]
+   const bursts=[{x:1995,y:1300}]
+   const {l,t,width,height}=trailTile(dots,bursts,k,2048,1330)
+   for(const p of [...dots,...bursts]){
+    const r=(p===bursts[0]?212:155)*k
+    assert(l<=Math.max(0,p.x-r)&&t<=Math.max(0,p.y-r))
+    assert(l+width>=Math.min(2048,p.x+r)&&t+height>=Math.min(1330,p.y+r))
+   }
+  }
+ }
+})
+
+test('distant stars and the in-hand sprite alternate without reallocating the stage',t=>{
+ const free={style:{},width:256,height:256}
+ const star={visible:true,material:{map:{image:free},opacity:1,rotation:0},position:{x:0,y:0},scale:{x:40}}
+ const camera={updateProjectionMatrix(){}}
+ const sizes=[]
+ const renderer={domElement:{style:{}},setSize(...args){sizes.push(args)}}
+ const original=globalThis.document
+ globalThis.document={body:{append(node){assert.equal(node,free)}}}
+ t.after(()=>{globalThis.document=original})
+ const draw=localStage(renderer,camera,star)
+ draw(2048,1330,0,0,96/340)
+ assert(star.visible)
+ star.position.x=850
+ draw(2048,1330,3,1,96/340)
+ assert(!star.visible)
+ assert.equal(free.style.display,'block')
+ assert.match(free.style.transform,/1746px,537px/)
+ draw(2048,1330,850,0,96/340)
+ assert(star.visible)
+ assert.equal(free.style.display,'none')
+ assert.deepEqual(sizes,[[260,260]])
+ draw(1280,720,0,0,184/340)
+ assert.equal(sizes.length,2)
+ assert.equal(camera.right-camera.left,sizes[1][0])
 })
