@@ -38,10 +38,42 @@ jobs:
           fi
   mac:
     needs: plan
-    uses: ./.github/workflows/sign-mac.yml
-    with:
-      tag: ${{ needs.plan.outputs.tag }}
-      save_artifact: ${{ inputs.tag != '' }}
+    concurrency: atashi-apple-signing
+    environment: apple-signing
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Apply release version
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: python3 scripts/release.py stamp "$TAG"
+      - name: Sign, notarize and verify the extracted ZIP
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          MAC_CERTS_BASE64: ${{ secrets.MAC_CERTS_BASE64 }}
+          MAC_CERTS_PASSWORD: ${{ secrets.MAC_CERTS_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash desktop/sign-ci.sh
+      - uses: actions/upload-artifact@v4
+        if: inputs.tag != ''
+        with:
+          name: desktop-mac
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+          path: |
+            dist/Atashi-v*-macOS-*.zip
+            dist/Atashi-v*-macOS-*.zip.sha256
   portable:
     needs: plan
     runs-on: ubuntu-24.04

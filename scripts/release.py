@@ -43,9 +43,9 @@ def site(tag):
     manifest.write_text(json.dumps(dict(mac=tag,portable=tag),indent=2)+'\n')
     for path in map(Path, ['README.md','desktop/README.md','desktop/portable/README.md']):
         text = path.read_text()
-        for previous in set(old.values()):
-            text = text.replace(previous,tag)
-        text = text.replace('3.0 RC2',tag).replace('Preview 2',tag).replace('预览版 2',tag)
+        # Match whole tags only, so rc.2 cannot change rc.20.
+        pattern = '|'.join(map(re.escape, old.values()))
+        text = re.sub(r'(?<![\w.])(' + pattern + r')(?![\w.])', tag, text)
         path.write_text(text)
     subprocess.run(['node','build.mjs','--pages-only'],check=True)
     html = Path('docs/index.html').read_text()

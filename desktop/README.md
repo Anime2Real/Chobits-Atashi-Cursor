@@ -1,8 +1,8 @@
-# Atashi V3.0 RC2 · macOS 桌面候选版
+# Atashi · macOS 桌面版
 
-macOS 候选版为 `3.0.0-rc.2`（构建号 6），支持 Apple Silicon 和 macOS 14 及以上版本。沿用 Beta 2 的交互与设置。RC2 已使用 Developer ID 签名并通过 Apple 公证。
+macOS 版 `v3.0.0-rc.2`，支持 Apple Silicon 和 macOS 14 及以上版本。已使用 Developer ID 签名并通过 Apple 公证。
 
-[下载 macOS RC2 和校验文件](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2)。将 ZIP 和同名的 .sha256 文件放在同一目录后运行
+[下载 macOS 版 和校验文件](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2)。将 ZIP 和同名的 .sha256 文件放在同一目录后运行
 
 ```sh
 shasum -a 256 -c Atashi-v3.0.0-rc.2-macOS-arm64.zip.sha256
@@ -37,12 +37,12 @@ open dist/Atashi.app
 
 ## macOS 云端签名
 
-GitHub Actions 的 Sign Atashi for macOS 工作流在 main 上修改 desktop/Info.plist 时自动运行，也可从 Actions 手动选择 main 运行。只在限制为 main 分支的 apple-signing 环境中配置以下 Secrets。
+[三平台发布流程](RELEASE.md)在 main 上调用 Sign Atashi for macOS。也可以从 Actions 手动选择 main，仅测试当前 macOS 版本。只在限制为 main 分支的 apple-signing 环境中配置以下 Secrets。
 
 - MAC_CERTS_BASE64 和 MAC_CERTS_PASSWORD 分别保存加密的单份 Developer ID Application 身份（PKCS#12 的 Base64）和导出密码。
 - APPLE_ID、APPLE_TEAM_ID 和 APPLE_APP_SPECIFIC_PASSWORD 用于 Apple 公证。请使用专用的 App 密码。
 
-工作流先运行测试，在临时钥匙串中导入证书，启用 Hardened Runtime 和可信时间戳。Apple 接受公证后，脚本装订票据并解压最终 ZIP，验证签名、团队、Gatekeeper 和应用自检。任一步失败均停止。自动构建通过后保存 ZIP 和 SHA-256 校验文件 7 天，手动测试默认不保存产物。工作流不更新 Releases 或下载页。公开仓库的 Actions 产物可由有读取权限的用户下载。
+工作流先运行测试，在临时钥匙串中导入证书，启用 Hardened Runtime 和可信时间戳。Apple 接受公证后，脚本装订票据并解压最终 ZIP，验证签名、团队、Gatekeeper 和应用自检。任一步失败均停止。发版时将 ZIP 和 SHA-256 校验文件传给发布任务，在 Actions 中保留 1 天。单独手动测试默认不保存产物。公开仓库的 Actions 产物可由有读取权限的用户下载。
 
 菜单栏的星形图标可以隐藏或显示角色、切换大小、开关星光与音效、触发跳跃和抛星、退出。首次启动默认高度为 112 pt，另有小（96 pt）、中（132 pt）、大（184 pt）三档。升级时保留已保存的大小。大小、星光和音效设置保存在本机。音效默认关闭。「登录时启动」默认关闭，可通过菜单栏注册 macOS 登录项。如果系统要求批准，请按菜单提示前往系统设置。建议先将应用移到固定位置再开启。
 

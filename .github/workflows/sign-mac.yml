@@ -6,14 +6,6 @@ on:
         description: Save signed ZIP for repository readers
         type: boolean
         default: false
-  workflow_call:
-    inputs:
-      tag:
-        required: true
-        type: string
-      save_artifact:
-        required: true
-        type: boolean
 permissions:
   contents: read
 concurrency:
@@ -34,10 +26,6 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: npm test
-      - if: inputs.tag != ''
-        env:
-          TAG: ${{ inputs.tag }}
-        run: python3 scripts/release.py stamp "$TAG"
       - name: Sign, notarize and verify the extracted ZIP
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
