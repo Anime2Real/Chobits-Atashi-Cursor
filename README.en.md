@@ -35,7 +35,7 @@ Open the [3D demo](https://anime2real.github.io/Chobits-Atashi-Cursor/?lang=en).
 | Scroll | She tosses the star and catches it. |
 | Pause while she hugs the star | She listens, sits down after about 8 seconds and falls asleep after about 30. Move the mouse to wake her. |
 
-These controls describe the live web demo. Flight, sudden stops and the new ear movements are absent from desktop RC2, Preview 2 and offline V2.4.
+The table describes the web controls. Desktop 3.0.0 and later also feature flight, sudden stops and new ear movements. Offline V2.4 lacks these updates.
 
 <details>
 <summary>Watch petting, dizziness, dragging and tossing</summary>
@@ -63,7 +63,7 @@ Quit any older copy before upgrading. Checksums are available on the release pag
 | **Windows** | [v3.0.0-preview.2 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Windows-x64.zip) | x64. Extract the entire folder and run Atashi.exe alongside its resources. |
 | **Ubuntu** | [v3.0.0-preview.2 · DEB](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Ubuntu-amd64.deb) | amd64. Launch from the applications menu. X11 supports desktop tracking. Wayland uses a separate window. |
 
-The macOS app is signed with Developer ID and notarized by Apple. The Windows and Ubuntu Preview 2 packages are unsigned and have yet to be tested on their target systems.
+The macOS app is signed with Developer ID and notarized by Apple. Starting with the stable 3.0.0 release, the Windows executable and DLLs are signed with a Certum certificate. The Ubuntu package is unsigned and includes a SHA-256 checksum. Windows and Ubuntu have yet to be tested on target hardware.
 
 [macOS checksums](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2) · [Windows and Ubuntu checksums](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-preview.2) · [All releases](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
 

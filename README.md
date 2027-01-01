@@ -35,7 +35,7 @@
 | 滚动滚轮 | 把星星抛起来，再稳稳接住 |
 | 抱稳星星后保持静止 | 先歪头倾听，约 8 秒后坐下，约 30 秒后入睡。移动鼠标就能唤醒她 |
 
-以上操作以在线网页版为准。腾空追星、急刹和长耳朵的新动作可在网页体验，桌面版 RC2、Preview 2和离线 V2.4 不含这组更新。
+上表列出网页版的操作。桌面版从 3.0.0 起也支持腾空追星、急刹和新的长耳朵动作。离线版 V2.4 不含这些更新。
 
 <details>
 <summary>看动图 · 抚摸、眩晕、拖动与抛星</summary>
@@ -63,7 +63,7 @@
 | **Windows** | [v3.0.0-preview.2 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Windows-x64.zip) | x64。完整解压后运行 Atashi.exe，保留同目录的资源文件 |
 | **Ubuntu** | [v3.0.0-preview.2 · DEB](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Ubuntu-amd64.deb) | amd64。安装后从应用菜单启动。X11 支持桌面跟随，Wayland 使用独立窗口 |
 
-macOS 版已通过 Developer ID 签名和 Apple 公证。Windows 和 Ubuntu 的 Preview 2 安装包均未签名，尚未在对应系统实机测试。
+macOS 版已通过 Developer ID 签名和 Apple 公证。从 3.0.0 正式版起，Windows 主程序和 DLL 均使用 Certum 证书签名。Ubuntu 包未签名，可用 SHA-256 校验。Windows 和 Ubuntu 版尚未做实机运行测试。
 
 [macOS 安装与校验](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2) · [Windows / Ubuntu 安装与校验](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-preview.2) · [全部版本](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
 

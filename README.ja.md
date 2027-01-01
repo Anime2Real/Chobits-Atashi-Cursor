@@ -35,7 +35,7 @@
 | ホイールを回す | 星を放り上げてキャッチします。 |
 | 星を抱いたまま待つ | 耳を澄ませ、約 8 秒で座り、約 30 秒で眠ります。マウスを動かすと目を覚まします。 |
 
-上の操作はオンライン版のものです。飛行、急ブレーキ、新しい耳の動きは、デスクトップ版の RC2 と Preview 2とオフライン版 V2.4 には含まれていません。
+上の表はオンライン版の操作方法です。デスクトップ版でも 3.0.0 から飛行、急ブレーキ、新しい耳の動きを楽しめます。オフライン版 V2.4 にはこれらの変更は含まれません。
 
 <details>
 <summary>GIF で見る · なでる、目を回す、手を伸ばす、星を投げる</summary>
@@ -63,7 +63,7 @@
 | **Windows** | [v3.0.0-preview.2 · ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Windows-x64.zip) | x64。すべて展開し、同じフォルダーのファイルを移動せずに Atashi.exe を起動します。 |
 | **Ubuntu** | [v3.0.0-preview.2 · DEB](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Ubuntu-amd64.deb) | amd64。インストール後、アプリメニューから起動します。X11 ではデスクトップ上で追従し、Wayland では専用ウィンドウで動きます。 |
 
-macOS 版は Developer ID で署名し、Apple の公証を取得しています。Windows と Ubuntu の Preview 2 は未署名で、実機での動作は未確認です。
+macOS 版は Developer ID で署名し、Apple の公証を取得しています。正式版 3.0.0 以降、Windows 版の実行ファイルと DLL はすべて Certum の証明書で署名されています。Ubuntu 版は未署名で、SHA-256 で検証できます。Windows 版と Ubuntu 版は実機での動作未確認です。
 
 [macOS のチェックサム](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2) · [Windows / Ubuntu のチェックサム](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-preview.2) · [すべてのリリース](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
 
