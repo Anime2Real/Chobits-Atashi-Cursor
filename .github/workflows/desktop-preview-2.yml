@@ -1,0 +1,34 @@
+name: Verify and stage desktop preview 2
+on:
+  push:
+    branches: [release/desktop-preview-2]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Check app bytes against local preview, package, and verify
+        run: |
+          npm run portable
+          sha256sum -c desktop/portable/preview-2.sha256
+          python3 desktop/portable/package.py
+          python3 desktop/portable/verify.py
+          cat dist/platforms/SHA256SUMS
+      - name: Upload only to the existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view v3.0.0-preview.2 --json isDraft --jq .isDraft)" = true
+          gh release upload v3.0.0-preview.2 dist/platforms/*.deb dist/platforms/*.zip

@@ -9,7 +9,7 @@ for(const name of ['main.cjs','preload.cjs','state.cjs','icon.png']){
   copyFileSync('desktop/portable/'+name,dir+'/'+name)
 }
 writeFileSync(dir+'/package.json',JSON.stringify({
-  name:'atashi',productName:'Atashi',version:'3.0.0-preview.1',main:'main.cjs'
+  name:'atashi',productName:'Atashi',version:'3.0.0-preview.2',main:'main.cjs'
 }))
 const csp=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:">`
 function html(file,source){
