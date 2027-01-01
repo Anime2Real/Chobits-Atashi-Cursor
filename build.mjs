@@ -16,12 +16,55 @@ const html = readFileSync('src/v2/index.html','utf8')
     '<script>\n/* Three.js\n'+license+'*/\n'+source+'\n</script>')
 
 writeFileSync('dist/Atashi-v'+version+'.html',html)
-const nav = `<nav aria-label="版本">
-  <a href="https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-beta.1" title="macOS 14 及以上 · Apple Silicon · 未公证">Mac 版 Beta</a>
+// Keep release links out of the standalone HTML and desktop builds.
+const releases = 'https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases'
+const macVersion = '3.0.0-beta.1'
+const download = `${releases}/download/v${macVersion}/Atashi-v${macVersion}-macOS-arm64.zip`
+const nav = `<nav aria-label="Mac 桌面版" class="mac">
+  <a class="download" href="${download}" aria-describedby="requirements">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+    </svg>
+    下载 Mac 桌面版 <span>V3.0 Beta 1</span>
+  </a>
+  <div id="requirements">Apple Silicon · macOS 14+ · 未公证</div>
+  <a class="guide" href="${releases}/tag/v${macVersion}">安装说明与校验 ↗</a>
+</nav>
+<nav aria-label="其他版本" class="versions">
   <a href="./v1/">二维版</a>
-  <a href="https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases">下载</a>
+  <a href="${releases}">全部版本 ↗</a>
 </nav>`
-const css = `nav{position:fixed;z-index:3;top:calc(5% + 48px);right:4%;display:flex;gap:6px}
-nav a{color:inherit;text-decoration:none;background:#fff9;padding:8px 12px;border-radius:22px}
-nav a:hover{background:#fffcf8}`
-writeFileSync('docs/index.html',html.replace('</style>',css+'</style>').replace('<footer>',nav+'<footer>'))
+const css = `
+nav{position:fixed;z-index:3;font-size:12px}
+nav a{color:inherit;text-underline-offset:3px}
+.mac{left:4%;top:calc(5% + 88px)}
+.download{display:inline-flex;align-items:center;gap:9px;border-radius:28px;padding:12px 14px 12px 18px;background:#793959;color:white;text-decoration:none;font-size:15px;font-weight:650;box-shadow:0 5px 16px #66334f30}
+.download span{background:#ffffff26;font:600 11px system-ui;padding:4px 8px;border-radius:14px}
+.download:hover{background:#602945}
+#requirements{margin:10px 0 5px}
+.guide{display:inline-block;padding:3px 0}
+.night .mac{color:#fff6de}
+.night .download{background:#ffe3aa;color:#482549}
+.night .download:hover{background:#fff1ce}
+.night .download span{background:#70355018}
+.versions{top:calc(5% + 52px);right:4%;display:flex;gap:5px}
+.versions a{background:#fffcf8ed;text-decoration:none;padding:8px 12px;border-radius:22px}
+.versions a:hover{background:#fae6ef}
+@media(max-width:640px),(max-height:560px){
+  .mac{top:calc(3% + 66px);font-size:11px}
+  .download{padding:8px 10px;gap:5px;font-size:13px}
+  .download span{font-size:10px;padding:3px 6px}
+  #requirements{margin:5px 0 0}
+  .versions{top:calc(2% + 45px);flex-direction:column;align-items:end;gap:3px}
+  .versions a{padding:6px 9px}
+}
+@media(max-width:350px){
+  .download{font-size:12px;padding:8px;gap:3px}
+  .versions a{padding:6px}
+}
+@media(max-height:560px) and (min-width:660px){
+  .mac{top:2%;left:50%;transform:translateX(-50%);text-align:center}
+  .versions{flex-direction:row}
+}
+`
+writeFileSync('docs/index.html',html.replace('<small>V2.4', '<small>Web V2.4').replace('</style>',css+'</style>').replace('<footer>',nav+'<footer>'))
