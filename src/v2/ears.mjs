@@ -10,6 +10,9 @@ export class EarChain {
   this.side=side
   this.nodes=vectors();this.previous=vectors();this.guide=vectors();this.offset=vectors()
   this.delta=new Vector3()
+  this.shifts=vectors()
+  this.rootMotion=new Vector3()
+  this.curl={value:0}
   this.ready=false
   const a=geometry.attributes,rows=a.position.count/96-1
   this.sections=this.nodes.map((_,i)=>{
@@ -22,7 +25,17 @@ export class EarChain {
  }
  step(dt,f,pose){
   const {nodes:q,previous:last,guide:g,offset,delta,side}=this
-  const {lift,sideView,bank,fold,bob}=pose
+  const {lift,sideView,bank,fold,bob,hood,time}=pose
+  const {pet,dizzy,age,reach,toss}=f.fx
+  const {sit,play,rock}=f.rest
+  // Carry the attachment with the hood, including its rotation about the neck.
+  const root=this.rootMotion.copy(this.sections[0].rest)
+  root.applyQuaternion(hood.quaternion).add(hood.position).sub(this.sections[0].rest)
+  root.y-=bob
+  const excitement=pet+dizzy+toss
+  const spread=27*sit+pet*23+dizzy*14+toss*34+reach*9
+  const pull=reach*(1-.8*lift)
+  const flutter=sin(time*8+side*.55)
   const weight=Math.min(1,lift*(.44+.56*sideView)+.25*f.air)
   const jump=92*f.air
   for(let i=0;i<=links;i++){
@@ -33,10 +46,20 @@ export class EarChain {
    p.x+=side*u*lift*(1-sideView)*52
    const a=fold*side*MathUtils.smoothstep(u,0,.77)
    p.set(cos(a)*p.x+sin(a)*p.z,p.y,-sin(a)*p.x+cos(a)*p.z)
+   // The shader adds these offsets to the original loft. Keep the driven
+   // shape separate from spring error so the root stays exactly pinned.
+   const shift=this.shifts[i].copy(root).multiplyScalar(1-MathUtils.smoothstep(u,.03,.83))
+   const wave=pet*sin(6*age-1.1*u)+dizzy*sin(9*age-1.35*u)
+   const fan=MathUtils.smoothstep(u,.08,.95)
+   const tip=fan*fan
+   shift.x+=fan*(side*spread-32*wave+5*play*sin(rock-u)+5*pull*flutter)
+   shift.y+=tip*(pet*18+dizzy*14+side*wave*13+29*toss+pull*(12+6*flutter))
+   shift.z-=fan*(pull*(32+7*flutter)+13*toss)
+   p.add(shift)
    if(!this.ready||i===0){last[i].copy(p);q[i].copy(p);continue}
    // Damped Verlet in the moving body frame. Tips retain more momentum.
    const settling=MathUtils.smoothstep(f.wait,0,.25)*(1-f.air)
-   const inertia=exp(-dt*(21-9*u+settling*13*u))
+   const inertia=exp(-dt*(21-9*u+settling*13*u*(1-excitement)))
    delta.subVectors(q[i],last[i]).multiplyScalar(inertia)
    last[i].copy(q[i])
    const spring=46-29*u
@@ -74,5 +97,8 @@ export class EarChain {
    delta.lerpVectors(offset[start],offset[links],u)
    offset[i].lerp(delta,.82)
   }
+  for(let i=0;i<=links;i++)this.shifts[i].add(offset[i])
+  const height=Math.max(0,this.shifts[links].y)
+  this.curl.value=(1-weight)*Math.min(.21,height*.007)
  }
 }

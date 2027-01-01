@@ -51,7 +51,7 @@ function flightShape(g,side){
 }
 const bend=`
  uniform vec2 motion;
- uniform float seated;
+ uniform float curl;
  uniform float bob, sideView, bank, fold;
  attribute vec3 flight,flightNormal;
  attribute float along,joint;
@@ -73,9 +73,15 @@ const bend=`
   float a=.29*(1.-smoothstep(.14,.57,along))*bank*sign(position.x);
   return mat2(cos(a),sin(a),-sin(a),cos(a));
  }
+ // Roll only the broad end as it lifts clear of the floor.
+ mat2 tipRoll(){
+  float a=curl*sign(position.x)*smoothstep(.6,.98,along);
+  return mat2(cos(a),sin(a),-sin(a),cos(a));
+ }
  vec3 bentNormal(){
   vec3 fn=flightNormal; fn.yz=pitch()*fn.yz;
   vec3 n=normalize(mix(normal,fn,weight()));
+  n.xy=tipRoll()*n.xy;
   n.xz=lag()*n.xz;
   return n;
  }
@@ -85,8 +91,11 @@ const bend=`
   vec3 v=mix(position,posed,weight());
   // The root follows the hood; only a delayed, small wave reaches the tips.
   v.y+=bob*(1.-smoothstep(.05,.88,along));
+  vec2 center=vec2(112.*sign(position.x),14.);
+  float rim=(abs(v.x)-112.)/58.;
+  v.y+=curl*40.*rim*rim*smoothstep(.76,.98,along);
+  v.xy=center+tipRoll()*(v.xy-center);
   v+=flex();
-  v.x+=sign(position.x)*along*seated*27.;
   // Ease into ground contact without flattening the resting V2.2 mesh.
   float floorY=1.-motion.y*92.;
   float h=max(0.,v.y-floorY);
@@ -133,8 +142,8 @@ export function rig(){
    chains.push(chain)
    for(const mesh of [m,m.children[0]]){
     mesh.material=mesh.material.clone()
-    mesh.material.uniforms.seated=seated
-    mesh.material.uniforms.shifts={value:chain.offset}
+    mesh.material.uniforms.curl=chain.curl
+    mesh.material.uniforms.shifts={value:chain.shifts}
     mesh.material.uniforms.motion={value:motion}
     mesh.material.uniforms.bob=bob
     mesh.material.uniforms.sideView=sideView
@@ -166,7 +175,8 @@ export function rig(){
   parts.Hood.material.uniforms.joy.value=Math.max(rest.smile,fx.pet)
   const {feet,drive,lean,bounce,roll,swing}=gait(f)
   cloth.fromArray(hem.step(f,dt))
-  const rise=bounce+(1.7+sleep)*sin(rest.breath)*(1-drive)-58*sit
+  const liftChest=fx.pet*(4-4*cos(fx.age*12))+fx.toss*7
+  const rise=bounce+liftChest+(1.7+sleep)*sin(rest.breath)*(1-drive)-58*sit
   pet.rotation.y=f.yaw
   sideView.value=T.MathUtils.smoothstep(Math.abs(sin(f.yaw)),0,.88)
   bank.value=-sin(f.yaw)*T.MathUtils.smoothstep(cos(f.yaw),-.98,-.1)
@@ -174,10 +184,10 @@ export function rig(){
   bob.value=rise+7*drive
   const lift=1-(1-f.lift)**1.55
   motion.set(lift,air)
-  const guide={lift,sideView:sideView.value,bank:bank.value,fold:fold.value,bob:bob.value}
-  for(const chain of chains)chain.step(dt,f,guide)
   parts.Hood.rotation.z=roll+sway+.17*sleep+.065*play*sin(rock*.5)+.045*rest.look
   pose(parts.Hood,176,0,lean+rest.nod-.19*fx.toss-.09*fx.pet,rise-5*sleep,0)
+  const guide={hood:parts.Hood,time:t,lift,sideView:sideView.value,bank:bank.value,fold:fold.value,bob:bob.value}
+  for(const chain of chains)chain.step(dt,f,guide)
   parts.Dress.rotation.z=roll*.6+sway*.35
   pose(parts.Dress,165,0,lean*.65,rise,0)
   // Fold the legs under the hem before bringing the toes forward.
@@ -197,7 +207,8 @@ export function rig(){
    foot.position.y+=9*kick
    const stretch=fx.reach*(.85+.15*s*sin(t*10))
    pose(hand,136,38,s*swing*.4-.36*air-.68*stretch,rise+14*hug+9*air+play*(6+5*s)*sin(rock),(63+28*extend)*hug-4*drive-8*air)
-   hand.position.y+=15*stretch+18*fx.toss
+   hand.position.y+=15*stretch+18*fx.toss+57*s*sway+8*fx.pet
+   hand.position.z+=12*fx.pet+12*fx.dizzy
    hand.position.z+=18*stretch
    hand.position.x=s*(10*hug-3*air-4*drive)
   }

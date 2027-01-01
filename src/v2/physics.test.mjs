@@ -113,3 +113,28 @@ test('multiple taps queue one complete second jump with no midair reset',()=>{
  assert.equal(launches,2)
  assert(f.air===0&&f.crouch===0&&f.hug>.99)
 })
+
+test('stationary gestures carry the ear roots with the hood and release the tips',()=>{
+ for(const kind of ['pet','dizzy','toss','drag']){
+  const actor=rig(),f=new Follower(400,300)
+  const hood=actor.pet.getObjectByName('Hood')
+  if(kind!=='drag')f.fx.start(kind)
+  let height=0,spread=0,asymmetry=0
+  for(let i=0;i<480;i++){
+   f.step(dt,{x:400,y:348,idle:1,drag:kind==='drag'&&i<160},1,800,600)
+   actor.update(f,i*dt,dt)
+   for(const c of actor.chains){
+    const root=c.sections[0].rest.clone().applyQuaternion(hood.quaternion).add(hood.position)
+    assert(root.distanceTo(c.nodes[0])<1e-5)
+    const tip=c.shifts.at(-1)
+    height=Math.max(height,tip.y)
+    spread=Math.max(spread,Math.abs(tip.x))
+   }
+   const [a,b]=actor.chains
+   asymmetry=Math.max(asymmetry,Math.abs(a.shifts.at(-1).y-b.shifts.at(-1).y))
+  }
+  assert(height>8&&height<55&&spread>6,kind)
+  if(kind==='pet'||kind==='dizzy')assert(asymmetry>12)
+  for(const c of actor.chains)assert(c.shifts.at(-1).length()<1)
+ }
+})
