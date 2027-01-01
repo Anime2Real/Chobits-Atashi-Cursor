@@ -11,4 +11,7 @@ cp desktop/Info.plist "$app/Contents/"
 xcrun swiftc -O -target "$(uname -m)-apple-macosx14.0" desktop/main.swift desktop/Pointer.swift desktop/Companion.swift -o "$app/Contents/MacOS/Atashi"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-ditto -c -k --keepParent "$app" "dist/Atashi-v3.0.0-preview-$(uname -m).zip"
+version=$(plutil -extract AtashiRelease raw desktop/Info.plist)
+archive="Atashi-v${version}-macOS-$(uname -m).zip"
+ditto -c -k --norsrc --noextattr --keepParent "$app" "dist/$archive"
+(cd dist && shasum -a 256 "$archive" > "$archive.sha256")

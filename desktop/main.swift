@@ -97,7 +97,8 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             i.state = checked ? .on : .off
             if key=="quit" { i.keyEquivalent="q" }
         }
-        m.addItem(withTitle:"Atashi   ·   3.0 预览版",action:nil,keyEquivalent:"")
+        let release = Bundle.main.object(forInfoDictionaryKey:"AtashiRelease") as? String ?? "3.0"
+        m.addItem(withTitle:"Atashi   ·   v\(release)",action:nil,keyEquivalent:"")
         if !ready { m.addItem(withTitle:message,action:nil,keyEquivalent:"") }
         m.addItem(.separator())
         if !ready && failures>2 {item("重新加载角色","retry")}

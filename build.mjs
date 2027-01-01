@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 const {version} = JSON.parse(readFileSync('package.json','utf8'))
 const result = await build({
   entryPoints:['src/v2/main.js'], bundle:true, write:false,
+  define:{ATASHI_DESKTOP:'false'},
   minify:true, legalComments:'inline'
 })
 const source = result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')
@@ -16,6 +17,7 @@ const html = readFileSync('src/v2/index.html','utf8')
 
 writeFileSync('dist/Atashi-v'+version+'.html',html)
 const nav = `<nav aria-label="版本">
+  <a href="https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-beta.1" title="macOS 14 及以上 · Apple Silicon · 未公证">Mac 版 Beta</a>
   <a href="./v1/">二维版</a>
   <a href="https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases">下载</a>
 </nav>`

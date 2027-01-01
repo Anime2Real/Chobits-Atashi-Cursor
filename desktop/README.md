@@ -1,6 +1,16 @@
-# Atashi V3.0 · macOS 桌面预览
+# Atashi V3.0 Beta 1 · macOS 桌面版
 
-在 macOS 14 或更高版本上运行。构建脚本会为当前 Mac 的架构生成应用和 ZIP。需要 Node.js 22 或更高版本、Swift 和 macOS SDK。
+[下载 Apple Silicon 版](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-beta.1)，需要 macOS 14 或更高版本。此包使用临时签名，未经 Apple 公证，系统可能阻止首次打开。可以将 ZIP 和同名 .sha256 文件放在同一目录，运行以下命令核对下载内容。
+
+```sh
+shasum -a 256 -c Atashi-v3.0.0-beta.1-macOS-arm64.zip.sha256
+```
+
+确认来源后解压，将 Atashi 拖入「应用程序」并打开。应用在菜单栏显示星形图标。
+
+## 从源码构建
+
+构建脚本会为当前 Mac 的架构生成应用和 ZIP。需要 Node.js 22 或更高版本、Swift 和 macOS SDK。
 
 在仓库根目录运行
 

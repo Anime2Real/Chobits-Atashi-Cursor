@@ -2,7 +2,17 @@
 
 让《人形电脑天使心》中的 Atashi 追着你的鼠标跑。移动鼠标引导五角星，停下让她抱住星星，轻点画面让她跳起来。
 
-**[在线试玩 V2.4](https://anime2real.github.io/Chobits-Atashi-Cursor/)** · [二维绘本版](https://anime2real.github.io/Chobits-Atashi-Cursor/v1/) · [所有版本](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
+**[下载 Mac 版 V3.0 Beta 1](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-beta.1)** · **[在线试玩 V2.4](https://anime2real.github.io/Chobits-Atashi-Cursor/)** · [二维绘本版](https://anime2real.github.io/Chobits-Atashi-Cursor/v1/) · [所有版本](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
+
+## Mac 桌面版 V3.0 Beta 1
+
+支持搭载 Apple Silicon 芯片、运行 macOS 14 或更高版本的 Mac。下载 ZIP 后解压，将 Atashi 拖入「应用程序」再打开。此预发布版采用本机临时签名，未经 Apple 公证，macOS 可能阻止首次打开。下载页附有 SHA-256 校验文件。
+
+Atashi 会跨应用追着星星跑。停下后，她会抱住星星并移到指针右上方，给当前文字行留出空间。点击菜单栏的星形图标，可调整角色大小、透明度、水平距离和竖直留白，也可以关闭点击跳跃、启用音效或设置登录时启动。
+
+桌面版允许鼠标点击穿透。隐藏系统光标使用非公开的 macOS 接口，若出现异常，可在星形菜单中关闭「移动时隐藏系统光标」。[使用说明、隐私与构建方式](desktop/README.md)
+
+## 网页版 V2.4
 
 点击右上角的「月夜」，就能在星光下追着星星跑。音效默认关闭，点击「音效关」即可开启。跳跃、抱星、轻抚、眩晕和抛星都有声音，落地保持安静。
 
@@ -27,6 +37,7 @@
 
 | 版本 | 体验 | 离线下载 |
 | --- | --- | --- |
+| V3.0 Beta 1 · macOS | 桌面追星、自动避让、菜单栏设置 | [Apple Silicon 预发布版](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-beta.1) |
 | V2.4 · Three.js | 晨曦与月夜、星光拖尾、手势互动和可选音效，需要 WebGL 2 | [Atashi-v2.4.0.html](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v2.4.0/Atashi-v2.4.0.html) |
 | V1 · Canvas 2D | 绘本风格、姿态预览、晨光与夜色 | [Atashi-v1.0.0.html](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v1.0.0/Atashi-v1.0.0.html) |
 
