@@ -68,3 +68,29 @@ test('desktop reports coverage only while the rendered star is on the pointer',(
  host.report(500,350,260)
  assert.deepEqual(messages,[true,true,false,true,false,true,false])
 })
+
+test('desktop clears the pointer line above or below, then returns to the raw pointer',()=>{
+ globalThis.window={}
+ globalThis.innerWidth=1200
+ globalThis.innerHeight=800
+ const pet={hug:1},target={idle:2}
+ const host=connect({getPet:()=>pet,target,size:{value:132},dust:{},reset(){},sample(){}})
+ for(const height of [96,132,184]){
+  window.atashi.configure(height,true,false,false,48)
+  for(const [x,y] of [[600,400],[1190,400],[600,10],[1190,10],[600,798]]){
+   window.atashi.move(x,y,false,true)
+   const anchor=Math.max(height*172/340,Math.min(800-height*173/340,y-height*48/340))
+   const dx=host.place(.4)
+   assert.equal(dx,x===1190?-48:48)
+   const center=anchor+host.offsetY
+   assert(y===10?center-height/2>=y+23.99:center+height/2<=y-23.99)
+  }
+  target.idle=0
+  host.place(.13)
+  assert.equal(host.offsetY,0)
+  target.idle=2
+  window.atashi.configure(height,true,false,false,0)
+  assert.equal(host.place(.4),0)
+  assert.equal(host.offsetY,0)
+ }
+})

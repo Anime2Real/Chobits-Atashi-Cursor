@@ -215,7 +215,8 @@ function frame(now){
   actor.update(pet,clock-pending,tick)
  }
  const offset=desktop?host.place(dt):0
- const x=pet.x-w/2+offset,y=h/2-pet.y
+ const offsetY=desktop?host.offsetY:0
+ const x=pet.x-w/2+offset,y=h/2-pet.y-offsetY
  actor.pet.scale.setScalar(k)
  actor.pet.position.set(x,y+k*(-170+pet.air*92),0)
  camera.position.set(0,0,2000);camera.lookAt(0,0,0)
@@ -224,7 +225,7 @@ function frame(now){
  const cradle=(1.7+sleep)*sin(breath)-58*sit+6*play*sin(rock)
  const held=desktop&&target.idle<.38?0:pet.hug
  star.position.set(T.MathUtils.lerp(target.x-w/2,x-offset,held)+offset,
-  T.MathUtils.lerp(h/2-target.y,y+k*(cradle-48),held),k*(380-(288+24*sit)*held))
+  T.MathUtils.lerp(h/2-target.y,y+offsetY+k*(cradle-48),held)-offsetY,k*(380-(288+24*sit)*held))
  star.scale.setScalar(k*129*(1-.1*sit));star.material.rotation=.09*sin(clock*3)*(1-pet.hug)+.13*play*sin(rock)
  const fx=pet.fx
  star.position.y+=fx.toss*Math.min(238*k,Math.max(0,h/2-star.position.y-60*k))

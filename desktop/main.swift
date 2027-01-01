@@ -248,9 +248,10 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
                 print(result as Any,error as Any)
                 guard let state=result as? [String:Any],let count=state["frames"] as? Int,count>4,
                       let x=state["x"] as? Double,abs(x-640)>47,abs(x-640)<49,
+                      let y=state["y"] as? Double, abs(y-180)<1,
                       state["offset"] as? Double == 48 else {exit(4)}
                 let cfg=WKSnapshotConfiguration()
-                cfg.rect=CGRect(x:x-160,y:135,width:320,height:290)
+                cfg.rect=CGRect(x:x-160,y:y-145,width:320,height:290)
                 self.view.takeSnapshot(with:cfg){ image,error in
                     guard let image, let data=image.tiffRepresentation,
                           let bitmap=NSBitmapImageRep(data:data),

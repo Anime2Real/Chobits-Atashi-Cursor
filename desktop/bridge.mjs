@@ -1,8 +1,8 @@
 // Keep the simulation and gesture recognizer in raw pointer coordinates.
 // Only the rendered character and held star move aside after a catch.
 export function connect({sample,target,size,getPet,sound,dust,reset}){
- let initialized=false,side=1,enabled=false,start=null
- let px=0,py=0,from=0,to=0,elapsed=0
+ let initialized=false,enabled=false,start=null
+ let px=0,py=0,from=0,to=0,fromY=0,toY=0,elapsed=0
  let covered=false,reportedAt=-Infinity
  const config={report(x,y,now){
   // Report the actual rendered centre, including toss, hug and return motion.
@@ -11,29 +11,42 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
   covered=next
   reportedAt=now
   window.webkit?.messageHandlers?.starCoverage?.postMessage(covered)
- },trail:true,paused:false,distance:48,offset:0,
+ },trail:true,paused:false,distance:48,offset:0,offsetY:0,
   step(dt){
    if(!initialized)return
    sample(px,py,performance.now()/1000)
   },
   place(dt){
-   const pet=getPet(),margin=+size.value*.52
-   const left=pet.x-margin,right=innerWidth-margin-pet.x
+   const pet=getPet(),height=Math.min(+size.value,innerHeight*.42,innerWidth*.50)
    const d=config.distance
    const held=pet.hug>.85&&target.idle>=.38&&!target.drag
-   if(held){
-    if(right<d&&left>right)side=-1
-    if(left<d&&right>left)side=1
+   let goal=0,goalY=0
+   if(held&&d>0){
+    // The pointer marks the text line. Leave space for the feet and shadow
+    // above it, or for the hood below it when near the menu bar.
+    const margin=height*.52
+    goal=px+d+margin<=innerWidth||px<innerWidth/2?d:-d
+    const gap=24
+    const above=py-height/2-gap
+    const below=py+height/2+gap
+    const center=above>=height/2+40||below+height/2>innerHeight?above:below
+    // Use the settled anchor, not the animated position, to avoid restarting
+    // the ease on every frame while the follower finishes closing the gap.
+    const anchor=Math.max(height*172/340,Math.min(innerHeight-height*173/340,py-height*48/340))
+    goalY=center-anchor
    }
-   const goal=held?side*d:0
-   if(goal!==to){
+   if(goal!==to||goalY!==toY){
     from=config.offset
+    fromY=config.offsetY
     to=goal
+    toY=goalY
     elapsed=0
    }
    elapsed+=dt
    const u=Math.min(1,elapsed/(to===0 ? .12 : .32))
-   config.offset=from+(to-from)*u*u*(3-2*u)
+   const ease=u*u*(3-2*u)
+   config.offset=from+(to-from)*ease
+   config.offsetY=fromY+(toY-fromY)*ease
    return config.offset
   }
  }
@@ -54,7 +67,7 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
     reset()
     start=null
     target.drag=false
-    from=to=config.offset=0
+    from=to=config.offset=fromY=toY=config.offsetY=0
     pet.x=x;pet.y=y-48*size.value/340
     initialized=true
    }
@@ -73,7 +86,7 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
   },
   inspect(){
    const {x,y,hug,air,fx}=getPet()
-   return {x:x+config.offset,y,hug,air,kind:fx.kind,drag:target.drag,trail:config.trail,
+   return {x:x+config.offset,y:y+config.offsetY,hug,air,kind:fx.kind,drag:target.drag,trail:config.trail,
     offset:config.offset,distance:config.distance,size:+size.value,paused:config.paused,frames:config.frames||0}
   }
  }
