@@ -18,6 +18,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         config.mediaTypesRequiringUserActionForPlayback = []
         return WKWebView(frame: .zero, configuration: config)
     }()
+    var companion = Companion()
     let pointer = Pointer()
     var replaceCursor = true, trackingMenu = false, sawCoverage = false
     var coveredAt = -Double.infinity, movedAt = -Double.infinity
@@ -33,6 +34,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !testing {
+            companion.load(defaults)
             defaults.register(defaults: ["clickJump":true,"height":132,"trail":true,"distance":48,"replaceCursor":true])
             replaceCursor = defaults.bool(forKey:"replaceCursor")
             clickJump = defaults.bool(forKey:"clickJump")
@@ -45,6 +47,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         status.button?.image = NSImage(systemSymbolName:"star.fill",accessibilityDescription:"Atashi")
         status.button?.toolTip = "Atashi · V3.0"
         menu()
+        panel.alphaValue=CGFloat(companion.opacity)/100
         panel.level = .floating
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -60,6 +63,10 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         for note in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification,
                      NSWorkspace.screensDidSleepNotification] {
             events.addObserver(self,selector:#selector(resetPointer),name:note,object:nil)
+        }
+        for note in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification,
+                     NSWorkspace.didWakeNotification] {
+            events.addObserver(self,selector:#selector(refreshDisplay),name:note,object:nil)
         }
         panel.contentView = view
         panel.setFrame(screen().frame, display:false)
@@ -122,6 +129,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             item("星光拖尾","trail",trail)
             item("互动音效","audio",audio)
         }
+        companionMenu(m)
         m.addItem(.separator())
         item("退出 Atashi","quit")
         status.menu = m
@@ -137,6 +145,10 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             updateTimer()
         case "offset": distance=sender.tag
         case "verticalGap": verticalGap=sender.tag
+        case "login": toggleLogin();menu();return
+        case "opacity": companion.opacity=sender.tag
+        case "avoidEdges": companion.avoidEdges.toggle()
+        case "fullscreen": companion.hideFullscreen.toggle();refreshDisplay()
         case "clickJump": clickJump.toggle()
         case "cursor": replaceCursor.toggle();resetPointer()
         case "trail": trail.toggle()
@@ -147,6 +159,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         default: if let n=Int(key){height=n}
         }
         if !testing {
+            companion.save(defaults)
             defaults.set(replaceCursor,forKey:"replaceCursor")
             defaults.set(clickJump,forKey:"clickJump")
             defaults.set(distance,forKey:"distance")
@@ -161,7 +174,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
 
     func configure() {
         previous=nil
-        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(hidden),\(distance),\(verticalGap),\(clickJump))") }
+        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(hidden || companion.suppressed),\(distance),\(verticalGap),\(clickJump))") }
     }
     @objc func resetPointer() {
         movedAt = -Double.infinity
@@ -169,8 +182,12 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         pointer.restore()
     }
     func applicationWillTerminate(_ notification: Notification) { resetPointer() }
-    func menuWillOpen(_ menu: NSMenu) { trackingMenu=true;resetPointer() }
-    func menuDidClose(_ menu: NSMenu) { trackingMenu=false;resetPointer() }
+    func menuWillOpen(_ menu: NSMenu) {
+        trackingMenu=true
+        resetPointer()
+        if let login=menu.items.first(where:{$0.representedObject as? String == "login"}) {refreshLogin(login)}
+    }
+    func menuDidClose(_ menu: NSMenu) { trackingMenu=false;resetPointer();previous=nil }
     func userContentController(_ controller:WKUserContentController,didReceive msg:WKScriptMessage) {
         guard msg.frameInfo.isMainFrame, msg.name=="starCoverage" else { return }
         if testing && msg.body as? Bool == true { sawCoverage=true }
@@ -182,6 +199,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         // Expire on a stalled web process, and restore at rest even at zero offset.
         let live = now-coveredAt < 0.32 && now-movedAt < 1.6
         pointer.replace(!testing && !pressed && live && ready && replaceCursor && !hidden && !trackingMenu
+            && !companion.suppressed && !companion.dimmed && panel.alphaValue>=0.45
             && panel.isVisible && panel.occlusionState.contains(.visible)
             && panel.screen?.visibleFrame.contains(NSEvent.mouseLocation)==true)
     }
@@ -199,11 +217,13 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         guard !busy && !hidden && ready else {return}
         let point=NSEvent.mouseLocation
         if let previous,point != previous {movedAt=ProcessInfo.processInfo.systemUptime}
-        let down=NSEvent.pressedMouseButtons & 1 != 0
-        if point==previous && down==pressed {return}
-        let frame=screen().frame
+        let down = !trackingMenu && NSEvent.pressedMouseButtons & 1 != 0
+        let frame=previous != nil && panel.frame.contains(point) ? panel.frame : screen().frame
         let changed=panel.frame != frame
-        if changed {panel.setFrame(frame,display:true)}
+        if changed {panel.alphaValue=0;panel.setFrame(frame,display:true)}
+        updateCompanion(point,now:ProcessInfo.processInfo.systemUptime,crossed:changed)
+        if companion.suppressed {previous=point;return}
+        if point==previous && down==pressed && !changed {return}
         previous=point
         pressed=down
         busy=true
@@ -211,7 +231,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             [weak self] _,_ in self?.busy=false
         }
     }
-    func applicationDidChangeScreenParameters(_ notification:Notification) { previous=nil }
+    func applicationDidChangeScreenParameters(_ notification:Notification) { refreshDisplay() }
     func webViewWebContentProcessDidTerminate(_ webView:WKWebView) {
         ready=false
         busy=false
@@ -251,6 +271,12 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             guard !replaceCursor else {exit(11)}
             select("cursor")
         }
+        guard let level=status.menu?.item(withTitle:"透明度")?.submenu?.item(withTag:70),
+              status.menu?.items.contains(where:{$0.representedObject as? String == "login"}) == true else {exit(13)}
+        selectItem(level)
+        select("avoidEdges")
+        select("fullscreen")
+        guard companion.opacity==70 && !companion.avoidEdges && !companion.hideFullscreen else {exit(14)}
         select("clickJump")
         select("96")
         select("trail")
@@ -264,6 +290,20 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         }
     }
     func check(){
+        let display=CGRect(x:-1440,y:900,width:1440,height:900)
+        let full=CGRect(x:-1440,y:-900,width:1440,height:900)
+        guard Companion.covers(full,display,primaryTop:900),
+              !Companion.covers(full.insetBy(dx:0,dy:24),display,primaryTop:900) else {exit(15)}
+        var demo=Companion()
+        demo.opacity=70
+        guard demo.alpha(now:1,current:1,crossed:true)==0,
+              abs(demo.alpha(now:1.15,current:0,crossed:false)-0.35)<0.001,
+              demo.alpha(now:1.30,current:0,crossed:false)==0.70 else {exit(16)}
+        demo.dimmed=true
+        guard demo.alpha(now:1.40,current:0.7,crossed:false)<0.25 else {exit(17)}
+        demo.suppressed=true
+        guard demo.alpha(now:1.50,current:0.2,crossed:false)==0 else {exit(18)}
+        print("Companion checks passed")
         guard ready, panel.ignoresMouseEvents, !panel.canBecomeKey, !panel.isOpaque else {exit(3)}
         view.evaluateJavaScript("atashi.move(200,220,false,true);atashi.move(640,270,false,false)")
         DispatchQueue.main.asyncAfter(deadline:.now()+4.5){ [self] in
