@@ -31,18 +31,34 @@ struct Companion {
         return window.insetBy(dx:-1,dy:-1).contains(bounds)
     }
 
-    static func fullscreen(on frame: CGRect) -> Bool {
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-              pid != ProcessInfo.processInfo.processIdentifier,
-              let top = NSScreen.screens.first?.frame.maxY,
-              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) else {return false}
-        // Avoid bridging every window and all its metadata to Swift dictionaries.
+    // Screenshot selectors can belong to a background helper. The Dock also
+    // owns a permanent full-display window, so size alone isn't enough.
+    static func captureOverlay(layer: Int, bundle: String?) -> Bool {
+        let id = bundle?.lowercased() ?? ""
+        if id == "com.apple.dock" || id == "com.apple.windowserver" {return false}
+        if id == "com.apple.screencaptureui" || id == "com.apple.screencapture" {return true}
+        guard layer > 0 else {return false}
+        let hosts = ["com.tencent.xinwechat","com.tencent.qq","com.electron.lark","com.bytedance.lark"]
+        return layer >= NSWindow.Level.popUpMenu.rawValue ||
+            hosts.contains { id == $0 || id.hasPrefix($0 + ".") }
+    }
+
+    func shouldSuppress(on frame: CGRect) -> Bool {
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let own = ProcessInfo.processInfo.processIdentifier
+        guard let top = NSScreen.screens.first?.frame.maxY,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID)
+        else {return suppressed}
         for case let w as NSDictionary in windows as NSArray {
-            guard w[kCGWindowOwnerPID] as? pid_t == pid,
-                  w[kCGWindowLayer] as? Int == 0,
+            guard let pid = w[kCGWindowOwnerPID] as? pid_t, pid != own,
+                  let layer = w[kCGWindowLayer] as? Int, layer >= 0,
+                  (w[kCGWindowAlpha] as? Double ?? 1) > 0,
                   let rect = w[kCGWindowBounds] as? NSDictionary,
-                  let bounds = CGRect(dictionaryRepresentation:rect) else {continue}
-            if covers(bounds,frame,primaryTop:top) {return true}
+                  let bounds = CGRect(dictionaryRepresentation:rect),
+                  Self.covers(bounds,frame,primaryTop:top) else {continue}
+            if hideFullscreen && pid == front && layer == 0 {return true}
+            let bundle = NSRunningApplication(processIdentifier:pid)?.bundleIdentifier
+            if Self.captureOverlay(layer:layer,bundle:bundle) {return true}
         }
         return false
     }
@@ -116,8 +132,9 @@ extension Desktop {
     func updateCompanion(_ point:NSPoint, now:Double, crossed:Bool) {
         let frame=panel.frame
         if crossed || now>=companion.nextCheck {
-            companion.nextCheck=now+0.75
-            let suppress=companion.hideFullscreen && Companion.fullscreen(on:frame)
+            let suppress=companion.shouldSuppress(on:frame)
+            // While moving, limit the time we can mistake an overlay for the desktop.
+            companion.nextCheck=now+(suppress ? 0.18 : (now-movedAt<0.4 ? 0.12 : 0.75))
             if suppress != companion.suppressed {
                 companion.suppressed=suppress
                 resetPointer()

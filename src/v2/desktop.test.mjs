@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {viewport,fits,trailTile,localStage} from '../../desktop/viewport.mjs'
+import {Follower} from './motion.mjs'
 import {connect,desktopFPS} from '../../desktop/bridge.mjs'
 
 test('desktop pointer preserves clicks, drag, edge switching and pause',()=>{
@@ -259,4 +260,41 @@ test('wheel wakes the pet and tosses in either direction without interrupting ge
  api.configure(112,true,false,true)
  api.action('wheel')
  assert.equal(pet.fx.kind,'')
+})
+
+
+test('stationary clicks jump in place until actual movement resumes pursuit',()=>{
+ globalThis.window={}
+ globalThis.innerWidth=1200
+ globalThis.innerHeight=800
+ for(const [x,y,seconds] of [[640,270,4],[1190,10,36]]){
+  const k=112/340,pet=new Follower(x,y),target={x,y,idle:0}
+  const host=connect({getPet:()=>pet,target,size:{value:112},reset(){},
+   sample(x,y){if(x!==target.x||y!==target.y)Object.assign(target,{x,y,idle:0})}})
+  const frame=()=>{
+   host.step(1/60)
+   target.idle+=1/60
+   host.resume()
+   for(let i=0;i<2;i++)pet.step(1/120,target,k,1200,800)
+   host.place(1/60)
+   return window.atashi.inspect()
+  }
+  window.atashi.move(x,y,false,true)
+  for(let i=0;i<seconds*60;i++)frame()
+  const base=frame()
+  assert.equal(Math.abs(base.offset),48)
+  let peak=0
+  for(let i=0;i<200;i++){
+   if(i===0||i===9)window.atashi.move(x,y,true,false)
+   if(i===6||i===10)window.atashi.move(x,y,false,false)
+   const state=frame()
+   assert(Math.abs(state.x-base.x)<.01 && Math.abs(state.y-base.y)<.01,
+    'click changed the parked anchor at frame '+i)
+   peak=Math.max(peak,state.air)
+  }
+  assert(peak>.95)
+  window.atashi.move(x-20,y+20,false,false)
+  assert.equal(frame().offset,0)
+  assert.equal(host.offsetY,0)
+ }
 })

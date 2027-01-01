@@ -274,7 +274,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         let now=ProcessInfo.processInfo.systemUptime
         // Expire on a stalled web process, and restore at rest even at zero offset.
         let live = now-coveredAt < 0.32 && now-movedAt < 1.6
-        pointer.replace(!testing && NSEvent.pressedMouseButtons==0 && !pressed && live && ready && replaceCursor && !paused && !trackingMenu
+        pointer.replace(!testing && NSEvent.pressedMouseButtons==0 && !pressed && now<companion.nextCheck && live && ready && replaceCursor && !paused && !trackingMenu
             && !companion.dimmed && panel.alphaValue>=0.45
             && panel.isVisible && panel.occlusionState.contains(.visible)
             && panel.screen?.visibleFrame.contains(NSEvent.mouseLocation)==true)
@@ -307,7 +307,10 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         }
         let point=NSEvent.mouseLocation
         let down = !trackingMenu && NSEvent.pressedMouseButtons & 1 != 0
-        if let previous,point != previous {movedAt=now}
+        if let previous,point != previous {
+            if !companion.suppressed && now-movedAt>=0.4 {companion.nextCheck=0}
+            movedAt=now
+        }
         let still=point==previous && down==pressed
         schedulePoll(companion.suppressed ? 5 : (still && now-movedAt>3 && companion.fadeStart==nil ? 30 : 60))
         if still && now<companion.nextCheck && companion.fadeStart==nil &&
@@ -363,6 +366,24 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
                 print("Recovery check passed")
                 check()
             }
+        }
+    }
+    func checkParkedClick() {
+        view.callAsyncJavaScript("""
+            const base = atashi.inspect()
+            atashi.move(640,270,true,false)
+            atashi.move(640,270,false,false)
+            for (let i=0; i<120; i++) {
+                await new Promise(requestAnimationFrame)
+                const state = atashi.inspect()
+                if (Math.hypot(state.x-base.x,state.y-base.y)>1) return false
+                if (state.air>.5) return true
+            }
+            return false
+            """, arguments: [:], in: nil, in: .page) { [self] result in
+            guard case .success(let value) = result, value as? Bool == true else {exit(32)}
+            print("Stationary click kept the parked position")
+            checkPause()
         }
     }
     func checkPause() {
@@ -444,6 +465,15 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         let full=CGRect(x:-1440,y:-900,width:1440,height:900)
         guard Companion.covers(full,display,primaryTop:900),
               !Companion.covers(full.insetBy(dx:0,dy:24),display,primaryTop:900) else {exit(15)}
+        guard Companion.captureOverlay(layer:3,bundle:"com.tencent.xinWeChat"),
+              Companion.captureOverlay(layer:25,bundle:"com.tencent.qq.helper"),
+              Companion.captureOverlay(layer:8,bundle:"com.electron.lark"),
+              Companion.captureOverlay(layer:0,bundle:"com.apple.screencaptureui"),
+              Companion.captureOverlay(layer:1000,bundle:nil),
+              !Companion.captureOverlay(layer:0,bundle:"com.tencent.xinWeChat"),
+              !Companion.captureOverlay(layer:20,bundle:"com.apple.dock"),
+              !Companion.captureOverlay(layer:3,bundle:"org.anime2real.atashi") else {exit(33)}
+        print("Screenshot overlay checks passed")
         var demo=Companion()
         demo.opacity=70
         guard demo.alpha(now:1,current:1,crossed:true)==0,
@@ -491,7 +521,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
                     guard bitmap.colorAt(x:0,y:0)?.alphaComponent == 0,
                           (bitmap.colorAt(x:bitmap.pixelsWide/2,y:bitmap.pixelsHigh/2)?.alphaComponent ?? 0)>0.9 else { exit(6) }
                     guard self.sawCoverage && self.coveredAt == -Double.infinity else {exit(12)}
-                    self.checkPause()
+                    self.checkParkedClick()
                 }
             }
         }

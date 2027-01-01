@@ -11,8 +11,9 @@ export function desktopFPS(pet,target){
 export function connect({sample,target,size,getPet,sound,dust,reset,setPurple=()=>{},wake=()=>{}}){
  let initialized=false,enabled=false,start=null
  let px=0,py=0,from=0,to=0,fromY=0,toY=0,elapsed=0
- let left=false,belowLine=false
+ let left=false,belowLine=false,parked=false
  function clearOffset(){
+  parked=false
   from=to=config.offset=fromY=toY=config.offsetY=elapsed=0
  }
  let covered=false,reportedAt=-Infinity
@@ -41,17 +42,18 @@ export function connect({sample,target,size,getPet,sound,dust,reset,setPurple=()
   place(dt){
    const pet=getPet(),height=Math.min(+size.value,innerHeight*.42,innerWidth*.50)
    const d=config.distance
-   const held=pet.hug>.85&&target.idle>=.38&&!target.drag
+   // A jump releases the star, but only pointer motion releases the parking spot.
+   parked=target.idle>=.38&&!target.drag&&(parked||pet.hug>.85)
    let goal=0,goalY=0
    const buffer=24
    const oldX=config.offset,oldY=config.offsetY
-   if(held&&d>0){
+   if(parked&&d>0){
     const margin=height*.52
     const room=innerWidth-px-d-margin
     left=px>=innerWidth/2&&room<(left?buffer:0)
     goal=left?-d:d
    }
-   if(held&&config.verticalGap>0){
+   if(parked&&config.verticalGap>0){
     // The pointer marks the text line. Leave space for the feet and shadow
     // above it, or for the hood below it when near the menu bar.
     const gap=Math.min(config.verticalGap,Math.max(py-height-40,innerHeight-py-height,0))
