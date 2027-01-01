@@ -21,6 +21,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     let pointer = Pointer()
     var replaceCursor = true, trackingMenu = false, sawCoverage = false
     var coveredAt = -Double.infinity, movedAt = -Double.infinity
+    var clickJump = true
     var distance = 48
     var verticalGap = 24
     var height = 132, trail = true, audio = false, hidden = false
@@ -32,8 +33,9 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !testing {
-            defaults.register(defaults: ["height":132,"trail":true,"distance":48,"replaceCursor":true])
+            defaults.register(defaults: ["clickJump":true,"height":132,"trail":true,"distance":48,"replaceCursor":true])
             replaceCursor = defaults.bool(forKey:"replaceCursor")
+            clickJump = defaults.bool(forKey:"clickJump")
             distance = defaults.integer(forKey:"distance")
             verticalGap = defaults.object(forKey:"verticalGap") as? Int ?? (distance == 0 ? 0 : 24)
             height = defaults.integer(forKey:"height")
@@ -116,6 +118,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             } else {
                 m.addItem(withTitle:"系统不支持隐藏光标",action:nil,keyEquivalent:"")
             }
+            item("点击时跳跃","clickJump",clickJump)
             item("星光拖尾","trail",trail)
             item("互动音效","audio",audio)
         }
@@ -134,6 +137,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             updateTimer()
         case "offset": distance=sender.tag
         case "verticalGap": verticalGap=sender.tag
+        case "clickJump": clickJump.toggle()
         case "cursor": replaceCursor.toggle();resetPointer()
         case "trail": trail.toggle()
         case "audio": audio.toggle()
@@ -144,6 +148,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         }
         if !testing {
             defaults.set(replaceCursor,forKey:"replaceCursor")
+            defaults.set(clickJump,forKey:"clickJump")
             defaults.set(distance,forKey:"distance")
             defaults.set(verticalGap,forKey:"verticalGap")
             defaults.set(height,forKey:"height")
@@ -156,7 +161,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
 
     func configure() {
         previous=nil
-        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(hidden),\(distance),\(verticalGap))") }
+        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(hidden),\(distance),\(verticalGap),\(clickJump))") }
     }
     @objc func resetPointer() {
         movedAt = -Double.infinity
@@ -176,7 +181,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         let now=ProcessInfo.processInfo.systemUptime
         // Expire on a stalled web process, and restore at rest even at zero offset.
         let live = now-coveredAt < 0.32 && now-movedAt < 1.6
-        pointer.replace(!testing && live && ready && replaceCursor && !hidden && !trackingMenu
+        pointer.replace(!testing && !pressed && live && ready && replaceCursor && !hidden && !trackingMenu
             && panel.isVisible && panel.occlusionState.contains(.visible)
             && panel.screen?.visibleFrame.contains(NSEvent.mouseLocation)==true)
     }
@@ -246,12 +251,13 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             guard !replaceCursor else {exit(11)}
             select("cursor")
         }
+        select("clickJump")
         select("96")
         select("trail")
         select("toss")
         view.evaluateJavaScript("atashi.inspect()"){ result,_ in
             guard let state=result as? [String:Any], state["size"] as? Int==96,state["distance"] as? Int==0,
-                  state["verticalGap"] as? Int==36,
+                  state["verticalGap"] as? Int==36, state["clickJump"] as? Bool==false,
                   state["trail"] as? Bool==false, state["kind"] as? String=="toss" else {exit(9)}
             print("Menu checks passed")
             select("quit")

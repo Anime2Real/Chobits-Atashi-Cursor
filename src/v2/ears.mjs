@@ -55,6 +55,10 @@ export class EarChain {
    shift.x+=fan*(side*spread-32*wave+5*play*sin(rock-u)+5*pull*flutter)
    shift.y+=tip*(pet*18+dizzy*14+side*wave*13+29*toss+pull*(12+6*flutter))
    shift.z-=fan*(pull*(32+7*flutter)+13*toss)
+   if(pose.parking){
+    shift.x-=fan*24*pose.parking.sway
+    shift.y-=tip*15*pose.parking.heave
+   }
    p.add(shift)
    if(!this.ready||i===0){last[i].copy(p);q[i].copy(p);continue}
    // Damped Verlet in the moving body frame. Tips retain more momentum.

@@ -109,3 +109,49 @@ test('desktop horizontal and vertical parking can be disabled independently',()=
   assert(Math.abs(host.offsetY-expected)<.001)
  }
 })
+
+test('parking hands off the visible position without snapping, including mid-slide',()=>{
+ globalThis.window={}
+ globalThis.innerWidth=1200
+ globalThis.innerHeight=800
+ const pet={hug:1},target={}
+ const host=connect({getPet:()=>pet,target,size:{value:132},dust:{},reset(){},sample(){}})
+ for(const frames of [8,25]){
+  target.idle=1
+  window.atashi.move(600,400,false,true)
+  for(let i=0;i<frames;i++)host.place(1/60)
+  assert(host.sway>0&&host.heave>0)
+  const x=pet.x+host.offset,y=pet.y+host.offsetY
+  target.idle=0
+  host.resume()
+  host.resume()
+  assert.deepEqual([pet.x,pet.y,host.offset,host.offsetY],[x,y,0,0])
+  for(let i=0;i<40;i++)host.place(1/60)
+  assert(Math.abs(host.sway)+Math.abs(host.heave)<.001)
+ }
+})
+
+test('parking keeps the fallback side until both axes have space again',()=>{
+ globalThis.window={}
+ globalThis.innerWidth=1200
+ globalThis.innerHeight=800
+ const pet={hug:1},target={idle:2}
+ const host=connect({getPet:()=>pet,target,size:{value:132},dust:{},reset(){},sample(){}})
+ for(const [x,y,dx,sign] of [[1080,200,48,-1],[1085,195,-48,1],[1080,200,-48,1],[1050,225,48,-1]]){
+  window.atashi.move(x,y,false,false)
+  assert.equal(host.place(.4),dx)
+  assert.equal(Math.sign(host.offsetY),sign)
+ }
+})
+
+test('disabling click jumps keeps the explicit jump command',()=>{
+ globalThis.window={}
+ const pet={jumps:0,requestJump(){this.jumps++}}
+ connect({getPet:()=>pet,target:{},size:{value:132},dust:{},reset(){},sample(){}})
+ window.atashi.configure(132,true,false,false,48,24,false)
+ window.atashi.move(600,400,true,true)
+ window.atashi.move(600,400,false,false)
+ assert.equal(pet.jumps,0)
+ window.atashi.action('jump')
+ assert.equal(pet.jumps,1)
+})

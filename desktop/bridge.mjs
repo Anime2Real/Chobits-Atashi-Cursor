@@ -3,6 +3,10 @@
 export function connect({sample,target,size,getPet,sound,dust,reset}){
  let initialized=false,enabled=false,start=null
  let px=0,py=0,from=0,to=0,fromY=0,toY=0,elapsed=0
+ let left=false,belowLine=false
+ function clearOffset(){
+  from=to=config.offset=fromY=toY=config.offsetY=elapsed=0
+ }
  let covered=false,reportedAt=-Infinity
  const config={report(x,y,now){
   // Report the actual rendered centre, including toss, hug and return motion.
@@ -11,19 +15,33 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
   covered=next
   reportedAt=now
   window.webkit?.messageHandlers?.starCoverage?.postMessage(covered)
- },trail:true,paused:false,distance:48,verticalGap:24,offset:0,offsetY:0,
+ },sway:0,heave:0,clickJump:true,trail:true,paused:false,distance:48,verticalGap:24,offset:0,offsetY:0,
   step(dt){
    if(!initialized)return
    sample(px,py,performance.now()/1000)
+  },
+  resume(){
+   // Transfer the rendered position into the follower before its next step.
+   // The star can track the pointer immediately, even during a partial park.
+   if((target.idle<.38||target.drag)&&(config.offset||config.offsetY)){
+    const pet=getPet()
+    pet.x+=config.offset
+    pet.y+=config.offsetY
+    clearOffset()
+   }
   },
   place(dt){
    const pet=getPet(),height=Math.min(+size.value,innerHeight*.42,innerWidth*.50)
    const d=config.distance
    const held=pet.hug>.85&&target.idle>=.38&&!target.drag
    let goal=0,goalY=0
+   const buffer=24
+   const oldX=config.offset,oldY=config.offsetY
    if(held&&d>0){
     const margin=height*.52
-    goal=px+d+margin<=innerWidth||px<innerWidth/2?d:-d
+    const room=innerWidth-px-d-margin
+    left=px>=innerWidth/2&&room<(left?buffer:0)
+    goal=left?-d:d
    }
    if(held&&config.verticalGap>0){
     // The pointer marks the text line. Leave space for the feet and shadow
@@ -31,7 +49,8 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
     const gap=Math.min(config.verticalGap,Math.max(py-height-40,innerHeight-py-height,0))
     const above=py-height/2-gap
     const below=py+height/2+gap
-    const center=above>=height/2+40||below+height/2>innerHeight?above:below
+    belowLine=below+height/2<=innerHeight&&above<height/2+40+(belowLine?buffer:0)
+    const center=belowLine?below:above
     // Use the settled anchor, not the animated position, to avoid restarting
     // the ease on every frame while the follower finishes closing the gap.
     const anchor=Math.max(height*172/340,Math.min(innerHeight-height*173/340,py-height*48/340))
@@ -49,11 +68,17 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
    const ease=u*u*(3-2*u)
    config.offset=from+(to-from)*ease
    config.offsetY=fromY+(toY-fromY)*ease
+   // Filter parking velocity so the pose relaxes after the base stops.
+   const follow=1-Math.exp(-dt*17)
+   const drive=delta=>Math.tanh(delta/(height*Math.max(dt,.001)*2))
+   config.sway+=(drive(config.offset-oldX)-config.sway)*follow
+   config.heave+=(drive(oldY-config.offsetY)-config.heave)*follow
    return config.offset
   }
  }
  window.atashi={
-  configure(height,trail,audio,paused,distance=48,verticalGap=distance===0?0:24){
+  configure(height,trail,audio,paused,distance=48,verticalGap=distance===0?0:24,clickJump=true){
+   config.clickJump=clickJump
    size.value=height
    config.distance=distance
    config.verticalGap=verticalGap
@@ -70,14 +95,16 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
     reset()
     start=null
     target.drag=false
-    from=to=config.offset=fromY=toY=config.offsetY=0
+    clearOffset()
+    left=belowLine=false
+    config.sway=config.heave=0
     pet.x=x;pet.y=y-48*size.value/340
     initialized=true
    }
    if(down&&!start)start={x,y}
    if(start&&Math.hypot(x-start.x,y-start.y)>7)target.drag=true
    if(!down&&start){
-    if(!target.drag)pet.requestJump()
+    if(!target.drag&&config.clickJump)pet.requestJump()
     target.drag=false
     start=null
    }
@@ -90,7 +117,7 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
   inspect(){
    const {x,y,hug,air,fx}=getPet()
    return {x:x+config.offset,y:y+config.offsetY,hug,air,kind:fx.kind,drag:target.drag,trail:config.trail,
-    offset:config.offset,distance:config.distance,verticalGap:config.verticalGap,size:+size.value,paused:config.paused,frames:config.frames||0}
+    clickJump:config.clickJump,offset:config.offset,distance:config.distance,verticalGap:config.verticalGap,size:+size.value,paused:config.paused,frames:config.frames||0}
   }
  }
  return config

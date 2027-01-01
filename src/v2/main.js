@@ -208,11 +208,12 @@ function frame(now){
   target.y=h*.49
   target.idle=u>0?0:demoTime
  }else target.idle+=dt
+ if(desktop)host.resume()
  pending+=dt
  while(pending>=tick){
   pending-=tick
   pet.step(tick,target,k,w,h)
-  actor.update(pet,clock-pending,tick)
+  actor.update(pet,clock-pending,tick,host)
  }
  const offset=desktop?host.place(dt):0
  const offsetY=desktop?host.offsetY:0
@@ -223,7 +224,8 @@ function frame(now){
  shadow.position.set(x,y-k*167,-400);shadow.scale.set(k*(310-80*pet.air),k*34,1)
  const {sit,breath,sleep,play,rock}=pet.rest
  const cradle=(1.7+sleep)*sin(breath)-58*sit+6*play*sin(rock)
- const held=desktop&&target.idle<.38?0:pet.hug
+ const held=desktop&&(target.idle<.38||target.drag)?0:pet.hug
+ if(desktop)star.material.opacity=target.drag ? .18 : 1
  star.position.set(T.MathUtils.lerp(target.x-w/2,x-offset,held)+offset,
   T.MathUtils.lerp(h/2-target.y,y+offsetY+k*(cradle-48),held)-offsetY,k*(380-(288+24*sit)*held))
  star.scale.setScalar(k*129*(1-.1*sit));star.material.rotation=.09*sin(clock*3)*(1-pet.hug)+.13*play*sin(rock)

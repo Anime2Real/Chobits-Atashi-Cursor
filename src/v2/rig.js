@@ -220,9 +220,9 @@ export function rig(){
   pivot.set(0,y,z).applyQuaternion(m.quaternion)
   m.position.set(0,y+dy,z+dz).sub(pivot)
  }
- return {pet,chains,update(f,t,dt){
+ return {pet,chains,update(f,t,dt,parking){
   const {air,hug,rest,fx}=f
-  const sway=fx.dizzy*.28*sin(fx.age*9)+fx.pet*.14*sin(fx.age*6)
+  const sway=-.052*(parking?.sway??0)+fx.dizzy*.28*sin(fx.age*9)+fx.pet*.14*sin(fx.age*6)
   parts.Hood.material.uniforms.dizzy.value=fx.dizzy
   const {sit,sleep,rock,play}=rest
   seated.value=sit
@@ -245,7 +245,7 @@ export function rig(){
   motion.set(lift,air)
   parts.Hood.rotation.z=roll+sway+.17*sleep+.065*play*sin(rock*.5)+.045*rest.look
   pose(parts.Hood,176,0,lean+rest.nod-.19*fx.toss-.09*fx.pet,rise-5*sleep,0)
-  const guide={hood:parts.Hood,time:t,lift,sideView:sideView.value,bank:bank.value,fold:fold.value,bob:bob.value}
+  const guide={parking,hood:parts.Hood,time:t,lift,sideView:sideView.value,bank:bank.value,fold:fold.value,bob:bob.value}
   for(const chain of chains)chain.step(dt,f,guide)
   parts.Dress.rotation.z=roll*.6+sway*.35
   pose(parts.Dress,165,0,lean*.65,rise,0)

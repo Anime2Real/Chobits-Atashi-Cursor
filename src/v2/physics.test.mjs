@@ -138,3 +138,18 @@ test('stationary gestures carry the ear roots with the hood and release the tips
   for(const c of actor.chains)assert(c.shifts.at(-1).length()<1)
  }
 })
+
+test('parking leans the hood and both ear tips trail without detaching',()=>{
+ const actor=rig(),f=new Follower(400,300)
+ const hood=actor.pet.getObjectByName('Hood')
+ for(let i=0;i<240;i++){
+  const drive=i>0&&i<36 ? .7 : 0
+  actor.update(f,i*dt,dt,{sway:drive,heave:drive})
+  for(const chain of actor.chains){
+   const root=chain.sections[0].rest.clone().applyQuaternion(hood.quaternion).add(hood.position)
+   assert(root.distanceTo(chain.nodes[0])<1e-5)
+   if(i===35)assert(hood.rotation.z<0&&chain.shifts.at(-1).x<-4)
+   if(i===239)assert(chain.shifts.at(-1).length()<1)
+  }
+ }
+})
