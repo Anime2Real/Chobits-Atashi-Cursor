@@ -215,23 +215,24 @@ export function rig(){
   ankle.add(foot)
   pet.add(ankle)
  }
- const pivot=new T.Vector3()
+ const pivot=new T.Vector3(),shoulder=new T.Vector3()
  function pose(m,y,z,angle,dy,dz){
   m.rotation.x=angle
   pivot.set(0,y,z).applyQuaternion(m.quaternion)
   m.position.set(0,y+dy,z+dz).sub(pivot)
  }
  return {pet,chains,setPurple:outfit(parts),update(f,t,dt,parking){
-  const {air,hug,rest,fx}=f
-  const sway=-.052*(parking?.sway??0)+fx.dizzy*.28*sin(fx.age*9)+fx.pet*.14*sin(fx.age*6)
+  const {air,hug,rest,fx,expression,flight}=f
+  const {glide,pitch:stop}=flight
+  const sway=-.052*(parking?.sway??0)+fx.dizzy*.28*sin(fx.dizzyAge*9)+fx.pet*.14*sin(fx.petAge*6)
   parts.Hood.material.uniforms.dizzy.value=fx.dizzy
   const {sit,sleep,rock,play}=rest
   seated.value=sit
-  parts.Hood.material.uniforms.lids.value=Math.max(rest.lids,fx.pet)*(1-fx.dizzy)
-  parts.Hood.material.uniforms.joy.value=Math.max(rest.smile,fx.pet)
+  parts.Hood.material.uniforms.lids.value=expression.lids
+  parts.Hood.material.uniforms.joy.value=expression.joy
   const {feet,drive,lean,bounce,roll,swing}=gait(f)
   cloth.fromArray(hem.step(f,dt))
-  const liftChest=fx.pet*(4-4*cos(fx.age*12))+fx.toss*7
+  const liftChest=fx.pet*(4-4*cos(fx.petAge*12))+fx.toss*7
   const rise=bounce+liftChest+(1.7+sleep)*sin(rest.breath)*(1-drive)-58*sit
   pet.rotation.y=f.yaw
   const angle=Math.abs(Math.atan2(sin(f.yaw),cos(f.yaw)))
@@ -244,12 +245,17 @@ export function rig(){
   bob.value=rise+7*drive
   const lift=1-(1-f.lift)**1.55
   motion.set(lift,air)
-  parts.Hood.rotation.z=roll+sway+.17*sleep+.065*play*sin(rock*.5)+.045*rest.look
+  parts.Hood.rotation.z=roll+sway+expression.tilt+.17*sleep+.065*play*sin(rock*.5)+.045*rest.look
   pose(parts.Hood,176,0,lean+rest.nod-.19*fx.toss-.09*fx.pet,rise-5*sleep,0)
   const guide={parking,hood:parts.Hood,time:t,lift,sideView:sideView.value,bank:bank.value,fold:fold.value,bob:bob.value}
   for(const chain of chains)chain.step(dt,f,guide)
   parts.Dress.rotation.z=roll*.6+sway*.35
   pose(parts.Dress,165,0,lean*.65,rise,0)
+  // Anchor the hands inside the dress at shoulder height. Reaching forward
+  // rotates the palm about this point instead of translating the whole hand.
+  const chase=T.MathUtils.smoothstep(Math.max(f.speed/440,f.lift,glide,Math.abs(stop),f.brake),.2,1)
+  const bind=chase*(1-Math.max(hug,air,fx.reach,fx.toss,fx.pet,fx.dizzy,sit))
+  const azimuth=.72+.38*profile.value
   // Fold the legs under the hem before bringing the toes forward.
   const foldLeg=T.MathUtils.smoothstep(sit,0,.46)
   const extend=T.MathUtils.smoothstep(sit,.22,.61)
@@ -257,23 +263,31 @@ export function rig(){
   for(const s of [-1,1]){
    const foot=parts['Foot'+s],hand=parts['Hand'+s]
    const step=feet[s===1?1:0]
-   const reach=step.z*drive+s*23*air
+   const trail=glide*(54+s*15)
+   const reach=step.z*drive+s*23*air-trail+20*stop
    const kick=play*(.5+.5*s*sin(rock))
    const pitch=-Math.atan2(reach,62)-1.26*foldLeg-.24*kick
    // Rotate around the sole and cancel the static stagger during the stride.
-   pose(foot,1,6+s*12,pitch,step.lift*drive+step.turnLift+air*(9+s*5)+soleOffset(foot.geometry,pitch,6+s*12),reach-s*12*(drive+air)+142*extend-s*12*foldLeg)
+   pose(foot,1,6+s*12,pitch,step.lift*drive+step.turnLift+air*(9+s*5)+glide*(21+s*6)+soleOffset(foot.geometry,pitch,6+s*12),reach-s*12*(drive+air)+142*extend-s*12*foldLeg)
    // Keep only eight units of depth stagger in a standing profile.
    foot.position.z-=s*8*profile.value*(1-drive-air)*(1-foldLeg)
    foot.parent.scale.y=1-.36*foldLeg*(1-reveal)
    foot.position.x=s*22*sit
    foot.position.y+=9*kick
+
    const stretch=fx.reach*(.85+.15*s*sin(t*10))
-   pose(hand,136,38,s*swing*(.4+.21*profile.value)-.36*air-.68*stretch,rise+14*hug+9*air+play*(6+5*s)*sin(rock),(63+28*extend)*hug-4*drive-8*air)
-   hand.position.y+=15*stretch+18*fx.toss+57*s*sway+8*fx.pet
-   hand.position.z-=23*profile.value*(1-hug)
-   hand.position.z+=12*fx.pet+12*fx.dizzy
-   hand.position.z+=18*stretch
-   hand.position.x=s*(10*hug-3*air-4*drive+(34+10*drive)*profile.value*(1-hug))
+   const swingAngle=s*swing*(.4+.21*profile.value)-.36*air-.68*stretch-.65*glide-.48*stop
+   const handY=rise+14*hug+9*air+play*(6+5*s)*sin(rock)+15*stretch+
+    18*fx.toss+57*s*sway+8*fx.pet
+   const handZ=(63+28*extend)*hug-4*drive-8*air-23*profile.value*(1-hug)+
+    12*(fx.pet+fx.dizzy)+18*stretch
+   const handX=s*(10*hug-3*air-4*drive+(34+10*drive)*profile.value*(1-hug))
+   shoulder.set(s*39*sin(azimuth),136,39*cos(azimuth)).multiply(parts.Dress.scale)
+    .applyQuaternion(parts.Dress.quaternion).add(parts.Dress.position)
+   pivot.set(s*37+handX,136+handY,38+handZ).lerp(shoulder,bind)
+   const {x,y,z}=pivot
+   pose(hand,136,38,swingAngle,y-136,z-38)
+   hand.position.x=x-s*37
   }
  }}
 }

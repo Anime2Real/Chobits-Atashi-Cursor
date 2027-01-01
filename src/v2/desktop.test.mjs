@@ -8,7 +8,7 @@ test('desktop pointer preserves clicks, drag, edge switching and pause',()=>{
  globalThis.window={}
  globalThis.innerWidth=1200
  globalThis.innerHeight=800
- const pet={hug:0,jump:0,requestJump(){this.jump++}},target={}
+ const pet={fx:{stop(){}},hug:0,jump:0,requestJump(){this.jump++}},target={}
  const host=connect({getPet:()=>pet,target,size:{value:132},dust:{},reset(){},
   sample(x,y){if(x!==target.x||y!==target.y)Object.assign(target,{x,y,idle:0})}})
  const move=(x,down=false)=>{
@@ -148,7 +148,7 @@ test('parking keeps the fallback side until both axes have space again',()=>{
 
 test('disabling click jumps keeps the explicit jump command',()=>{
  globalThis.window={}
- const pet={jumps:0,requestJump(){this.jumps++}}
+ const pet={fx:{stop(){}},jumps:0,requestJump(){this.jumps++}}
  connect({getPet:()=>pet,target:{},size:{value:132},dust:{},reset(){},sample(){}})
  window.atashi.configure(132,true,false,false,48,24,false)
  window.atashi.move(600,400,true,true)
@@ -238,7 +238,7 @@ test('distant stars and the in-hand sprite alternate without reallocating the st
 test('wheel wakes the pet and tosses in either direction without interrupting gestures',()=>{
  globalThis.window={}
  const events=[]
- const pet={fx:{kind:'',start(kind,dir){this.kind=kind;events.push([kind,dir])}}}
+ const pet={fx:{kind:'',stop(){this.kind=''},start(kind,dir){this.kind=kind;events.push([kind,dir])}}}
  const target={}
  connect({getPet:()=>pet,target,size:{value:112},dust:{},reset(){},sample(){},wake(){events.push('wake')}})
  const api=window.atashi
@@ -248,7 +248,6 @@ test('wheel wakes the pet and tosses in either direction without interrupting ge
  api.action('wheel',-1)
  api.action('wheel',1)
  assert.deepEqual(events,['wake','wake',['toss',-1]])
- pet.fx.kind=''
  api.move(300,400,true,false)
  api.move(330,400,true,false)
  api.action('wheel',1)

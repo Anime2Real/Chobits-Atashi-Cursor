@@ -33,6 +33,7 @@ export const messages={
  '轻轻左右抚摸':['Move gently from side to side to pet her','左右にゆっくり動かしてなでる'],
  '快速摇晃 · 晕乎乎坐下':['Shake quickly to make her dizzy','素早く振ると目を回して座る'],
  '按住拖动 · 伸手够星星':['Drag to reach for the star','ドラッグで星に手を伸ばす'],
+ '快速划动 · 腾空追星，停下急刹':['Move quickly to fly · Stop to brake','素早く動かして飛ぶ · 止めて急ブレーキ'],
  '滚动滚轮 · 抛起星星':['Scroll to toss the star','スクロールで星を投げる'],
  '☀　晨光':['☀ Dawn','☀ 朝'],'☾　夜色':['☾ Night','☾ 夜'],
  '正面':['Front','正面'],'侧面':['Side','横向き'],'背面':['Back','後ろ姿'],'坐下':['Sit','座る'],'抱星':['Hug','星を抱く'],

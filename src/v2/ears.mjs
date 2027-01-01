@@ -26,13 +26,15 @@ export class EarChain {
  step(dt,f,pose){
   const {nodes:q,previous:last,guide:g,offset,delta,side}=this
   const {lift,sideView,bank,fold,bob,hood,time}=pose
-  const {pet,dizzy,age,reach,toss}=f.fx
+  const {pet,dizzy,petAge,dizzyAge,reach,toss}=f.fx
   const {sit,play,rock}=f.rest
   // Carry the attachment with the hood, including its rotation about the neck.
   const root=this.rootMotion.copy(this.sections[0].rest)
   root.applyQuaternion(hood.quaternion).add(hood.position).sub(this.sections[0].rest)
   root.y-=bob
-  const excitement=pet+dizzy+toss
+  const excitement=Math.max(pet,dizzy,toss)
+  const {glide,sweep}=f.flight
+  const perk=side<0?f.expression.left:f.expression.right
   const spread=27*sit+pet*23+dizzy*14+toss*34+reach*9
   const pull=reach*(1-.8*lift)
   const flutter=sin(time*8+side*.55)
@@ -49,12 +51,20 @@ export class EarChain {
    // The shader adds these offsets to the original loft. Keep the driven
    // shape separate from spring error so the root stays exactly pinned.
    const shift=this.shifts[i].copy(root).multiplyScalar(1-MathUtils.smoothstep(u,.03,.83))
-   const wave=pet*sin(6*age-1.1*u)+dizzy*sin(9*age-1.35*u)
+   const wave=pet*sin(6*petAge-1.1*u)+dizzy*sin(9*dizzyAge-1.35*u)
    const fan=MathUtils.smoothstep(u,.08,.95)
    const tip=fan*fan
    shift.x+=fan*(side*spread-32*wave+5*play*sin(rock-u)+5*pull*flutter)
    shift.y+=tip*(pet*18+dizzy*14+side*wave*13+29*toss+pull*(12+6*flutter))
    shift.z-=fan*(pull*(32+7*flutter)+13*toss)
+   // Fan out from the hood, lifting the trailing lobe before the spring solve.
+   shift.x+=side*fan*38*perk
+   shift.y+=tip*38*Math.max(0,perk)
+   shift.z+=fan*18*perk
+   // The lobes follow the torso into flight, then swing forward after landing.
+   shift.y+=fan*(glide*(58+9*flutter)+sweep*32)
+   shift.z+=tip*104*sweep
+   shift.x+=side*fan*25*sweep
    if(pose.parking){
     shift.x-=fan*24*pose.parking.sway
     shift.y-=tip*15*pose.parking.heave

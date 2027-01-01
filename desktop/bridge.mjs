@@ -115,7 +115,11 @@ export function connect({sample,target,size,getPet,sound,dust,reset,setPurple=()
     pet.x=x;pet.y=y-48*size.value/340
     initialized=true
    }
-   if(down&&!start)start={x,y}
+   if(down&&!start){
+    reset()
+    pet.fx.stop()
+    start={x,y}
+   }
    if(start&&Math.hypot(x-start.x,y-start.y)>7)target.drag=true
    if(!down&&start){
     if(!target.drag&&config.clickJump)pet.requestJump()

@@ -125,7 +125,7 @@ function mode(value,preview=false,interactive=false){
  press=null
  target.drag=false
  strokes.reset()
- pet.fx.kind=''
+ pet.fx.stop()
  demoTime=0
  setCaption(hint,preview?'抱星 · 坐下 · 入睡 · 苏醒':value?'移动鼠标追星 · 停下抱星 · 轻点跳跃':tips)
  $('rest').setAttribute('aria-pressed',preview)
@@ -158,7 +158,7 @@ canvas.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0)return
  if(target.preview||show||auto){intro=false;mode(false)}
  strokes.reset()
- pet.fx.kind=''
+ pet.fx.stop()
  press={x:e.clientX,y:e.clientY,id:e.pointerId}
  canvas.setPointerCapture(e.pointerId)
  aim(e)
@@ -220,14 +220,14 @@ function frame(now){
   target.x=w*(.5+.33*cos(angle));target.y=h*(.42+.26*sin(angle));target.idle=0
  }else if(show){
   const before=demoTime
-  demoTime=(demoTime+dt)%13
+  demoTime=(demoTime+dt)%18
   if(demoTime<before)strokes.reset()
   const input=demo(demoTime,w,h)
   target.drag=input.drag
   target.idle+=dt
   sample(input.x,input.y,demoTime)
   if(before<11.45&&demoTime>=11.45)pet.fx.start('toss')
-  setCaption(hint,demoTime<4?'轻轻左右抚摸':demoTime<8.1?'快速摇晃 · 晕乎乎坐下':demoTime<10.2?'按住拖动 · 伸手够星星':'滚动滚轮 · 抛起星星')
+  setCaption(hint,demoTime<4?'轻轻左右抚摸':demoTime<8.1?'快速摇晃 · 晕乎乎坐下':demoTime<10.2?'按住拖动 · 伸手够星星':demoTime<13?'滚动滚轮 · 抛起星星':'快速划动 · 腾空追星，停下急刹')
  }else if(target.preview){
   demoTime=(demoTime+dt)%12
   const u=clamp((demoTime-9.7)/2.3,0,1)
@@ -249,9 +249,10 @@ function frame(now){
  const offsetY=desktop?host.offsetY:0
  const x=pet.x-w/2+offset,y=h/2-pet.y-offsetY
  actor.pet.scale.setScalar(k)
- actor.pet.position.set(x,y+k*(-170+pet.air*92),0)
+ const altitude=pet.air*92+pet.flight.height
+ actor.pet.position.set(x,y+k*(-170+altitude),0)
  camera.position.set(0,0,2000);camera.lookAt(0,0,0)
- shadow.position.set(x,y-k*167,-400);shadow.scale.set(k*(310-80*pet.air),k*34,1)
+ shadow.position.set(x,y-k*167,-400);shadow.scale.set(k*(310-80*altitude/92),k*34,1)
  const {sit,breath,sleep,play,rock}=pet.rest
  const cradle=(1.7+sleep)*sin(breath)-58*sit+6*play*sin(rock)
  const held=desktop&&(target.idle<.38||target.drag)?0:pet.hug
@@ -260,9 +261,9 @@ function frame(now){
   T.MathUtils.lerp(h/2-target.y,y+offsetY+k*(cradle-48),held)-offsetY,k*(380-(288+24*sit)*held))
  star.scale.setScalar(k*129*(1-.1*sit));star.material.rotation=.09*sin(clock*3)*(1-pet.hug)+.13*play*sin(rock)
  const fx=pet.fx
- star.position.y+=fx.toss*Math.min(238*k,Math.max(0,h/2-star.position.y-60*k))
- star.material.rotation+=fx.spin
- if(fx.toss>0){
+ if(fx.toss>0&&!target.drag){
+  star.position.y+=fx.toss*Math.min(238*k,Math.max(0,h/2-star.position.y-60*k))
+  star.material.rotation+=fx.spin
   star.position.x+=k*134*sin(fx.spin)
   star.position.z+=k*290*T.MathUtils.smoothstep(fx.toss,0,.26)
  }
@@ -270,7 +271,7 @@ function frame(now){
   const heart=hearts[i],spark=sparks[i]
   heart.visible=fx.pet>.01
   spark.visible=fx.dizzy>.01
-  const u=(fx.age*.85+i/3)%1,a=fx.age*5+2*PI*i/3
+  const u=(fx.petAge*.85+i/3)%1,a=fx.dizzyAge*5+2*PI*i/3
   heart.position.set(x+k*(i===1?-1:1)*(100+25*sin(u*PI)),y+k*(65+150*u),k*400)
   heart.scale.setScalar(k*43*fx.pet*sin(PI*u))
   spark.position.set(x+k*115*cos(a),y+k*(199-58*sit+21*sin(a)),k*400)

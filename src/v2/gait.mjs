@@ -23,8 +23,9 @@ export function footPose(phase,side,speed){
  return {z,lift:(13+17*run)*sin(PI*v)**2,contact:false}
 }
 export function gait(f){
- const {phase,air,speed}=f
- const drive=smooth(unit(speed/36))*(1-air)
+ const {phase,air,speed,flight}=f
+ const ground=(1-air)*(1-flight.glide)
+ const drive=smooth(unit(speed/36))*ground
  const fast=smooth(unit(speed/970))
  const plant=f.pivot*(1-air)
  const feet=[-1,1].map(s=>{
@@ -36,8 +37,9 @@ export function gait(f){
   return step
  })
  const pulse=cos(2*phase-2*PI*stanceShare(speed))
- const bounce=drive*(1-plant)*((2+fast*6)*(1-pulse)-2)-9*f.brake-5*plant-f.crouch
- return {feet,drive,bounce,lean:.15*fast+.04*f.push+.085*f.brake+.003*f.crouch,
+ const bounce=drive*(1-plant)*((2+fast*6)*(1-pulse)-2)-9*f.brake-5*plant-f.crouch-16*flight.pitch
+ return {feet,drive,bounce,lean:(.15*fast+.04*f.push+.085*f.brake)*(1-flight.glide)+.003*f.crouch+
+  .39*flight.glide+.28*flight.pitch,
   roll:drive*.032*sin(phase)-.105*f.bank*(1-air), swing:drive*(feet[1].z-feet[0].z)/112}
 }
 
@@ -50,8 +52,9 @@ export class Hem {
   this.air=0
  }
  step(f,dt){
-  const vertical=(f.air-this.air)/dt
-  this.air=f.air
+  const height=f.air+f.flight.height/92
+  const vertical=(height-this.air)/dt
+  this.air=height
   const run=unit(f.speed/1000)
   const target=[-12*f.bank,5*run+f.crouch*.35-1.3*vertical,
    -10*run-9*f.push+10*f.brake]

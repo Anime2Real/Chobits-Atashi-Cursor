@@ -48,32 +48,74 @@ export class Gestures {
  }
 }
 
+// Keep the outgoing pose and its oscillator running during a crossfade.
+// The foreground name is only for input priority and one-shot cues.
+class Track {
+ constructor(duration){
+  this.duration=duration
+  this.age=duration
+  this.weight=0
+ }
+ start(){
+  this.age=0
+  this.weight=1
+  this.fade=0
+ }
+ step(dt,active){
+  if(!this.weight)return 0
+  this.age=min(this.duration,this.age+dt)
+  if(!active){
+   this.fade+=dt
+   this.weight=1-smooth(this.fade/.2)
+  }
+  if(this.age===this.duration)this.weight=0
+  return this.weight*smooth(this.age/.24)*smooth((this.duration-this.age)/.42)
+ }
+}
+
 export class Reaction {
  constructor(){
   this.kind=''
-  this.age=this.pet=this.dizzy=this.reach=this.toss=this.spin=0
+  this.pet=this.dizzy=this.reach=this.toss=this.spin=0
+  this.tracks={pet:new Track(1.55),dizzy:new Track(2.35),toss:new Track(1)}
+  this.returnTurn=0
+  this.direction=1
  }
+ get petAge(){return this.tracks.pet.age}
+ get dizzyAge(){return this.tracks.dizzy.age}
  start(kind,dir=1){
+  const track=this.tracks[kind]
+  if(!Object.hasOwn(this.tracks,kind)||track.weight)return
   this.kind=kind
-  this.direction=dir
-  this.age=0
+  if(kind==='toss')this.direction=dir
+  track.start()
  }
+ stop(){this.kind=''}
  step(dt,drag){
-  this.age+=dt
-  const duration=this.kind==='dizzy'?2.35:this.kind==='pet'?1.55:1
-  const u=min(1,this.age/duration)
-  const envelope=smooth(this.age/.24)*smooth((duration-this.age)/.42)
-  this.pet=this.kind==='pet'?envelope:0
-  this.dizzy=this.kind==='dizzy'?envelope:0
-  this.toss=this.kind==='toss'?4*u*(1-u):0
-  this.spin=this.kind==='toss'?this.direction*2*PI*smooth(u):0
+  const {pet,dizzy,toss}=this.tracks
+  this.pet=pet.step(dt,this.kind==='pet')
+  this.dizzy=dizzy.step(dt,this.kind==='dizzy')
+  if(toss.weight&&!toss.fade)this.returnTurn=Math.round(toss.age)
+  toss.step(dt,this.kind==='toss')
+  const u=toss.age
+  this.toss=toss.weight*4*u*(1-u)
+  // Return to the nearest whole turn when a press interrupts the arc.
+  const turns=smooth(u)
+  const end=this.returnTurn
+  this.spin=toss.weight?this.direction*2*PI*(end+(turns-end)*toss.weight):0
   this.reach+=(Number(!!drag)-this.reach)*(1-Math.exp(-14*dt))
-  if(u===1)this.kind=''
+  if(this.kind&&!this.tracks[this.kind].weight)this.stop()
  }
 }
 
 // Feed the same stroke recognizer used for live pointer movement.
 export function demo(t,w,h){
+ // Make one long pass along the larger dimension, then leave the star still
+ // for the entire landing. Use ordinary pursuit, even in the showcase.
+ if(t>=13){
+  const pos=smooth((t-13)/.45)*-.36+.72*smooth((t-14.5)/.36)-.36*smooth((t-17)/.8)
+  return {x:w*(.5+(w>=h?pos:0)),y:h*(.47+(w<h?pos:0)),drag:false}
+ }
  const slow=t<2.94,fast=t>=4.1&&t<5.43,drag=t>=8.1&&t<10.2
  const x=slow?min(55,w*.12)*sin(PI*3.4*t):
   fast?min(136,w*.30)*sin(PI*6.4*(t-4.1)):
