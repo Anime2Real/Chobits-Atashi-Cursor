@@ -126,7 +126,7 @@ html:lang(en) small{letter-spacing:1px}
     <input id="seek" type="range" min="0" max="1000" value="0" aria-label="进度" disabled>
     <span id="time">--:--</span>
   </div>
-  <audio id="song" loop hidden></audio>
+  <audio id="song" loop preload="auto" hidden></audio>
   <input type="file" id="audioFile" accept="audio/*" hidden>
   <button id="choose">选择本地音频</button>
   <button id="builtin">默认曲目</button>
@@ -140,16 +140,20 @@ html:lang(en) small{letter-spacing:1px}
  const defaultSrc='./audio/raison-detre.m4a'
  const defaultKey="Raison d'être · 田中理恵"
  const asset='gh/Anime2Real/Chobits-Atashi-Cursor@f770016c2fe2ca9d3a1cefac866226077766ca7d/docs/audio/raison-detre.m4a'
- const cdns=['https://fastly.jsdelivr.net/'+asset,'https://cdn.jsdelivr.net/'+asset,'https://gcore.jsdelivr.net/'+asset]
- const direct=!location.hostname.endsWith('github.io')
- const mirrors=[defaultSrc,...cdns]
+ const mirrors=location.hostname.endsWith('github.io')
+  ?['https://fastly.jsdelivr.net/'+asset,'https://cdn.jsdelivr.net/'+asset,'https://gcore.jsdelivr.net/'+asset,defaultSrc]
+  :[defaultSrc]
+ const CONSENT='atashi.bgm'
+ const GESTURES=['pointerdown','keydown','touchstart']
+ const readConsent=()=>{try{return localStorage.getItem(CONSENT)}catch{return null}}
+ const writeConsent=v=>{try{localStorage.setItem(CONSENT,v)}catch{}}
  const fmt=s=>{if(!Number.isFinite(s))return'--:--';return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
- let defaultUrl=null,loadingPromise=null,localUrl=null,mode='default',wantPlay=false
+ let localUrl=null,mode='default',wantPlay=false,mirrorIdx=0,autoArmed=false
 
  const showTime=()=>{
   if(song.duration){
-   if(document.activeElement!==seek&&(!wantPlay||song.readyState>=3))seek.value=Math.round(song.currentTime/song.duration*1000)
-   if(mode==='default'&&direct&&wantPlay&&song.readyState<3){
+   if(document.activeElement!==seek)seek.value=Math.round(song.currentTime/song.duration*1000)
+   if(mode==='default'&&wantPlay&&song.paused&&song.readyState<3){
     const end=song.buffered.length?song.buffered.end(song.buffered.length-1):0
     time.textContent=Math.min(99,Math.floor(end/song.duration*100))+'%'
     return
@@ -157,110 +161,72 @@ html:lang(en) small{letter-spacing:1px}
    time.textContent=fmt(song.currentTime)+' / '+fmt(song.duration)
   }
  }
- if(direct){song.preload='auto';song.src=defaultSrc}
- const showLoading=pct=>{
-  seek.disabled=true
-  seek.value=Math.round(pct*10)
-  time.textContent=Math.floor(pct*100)+'%'
-  if(wantPlay)copy(music,'♫ 加载中')
+ const onGesture=e=>{
+  if(e.target instanceof Element&&e.target.closest('#music,#player'))return
+  clearAuto()
+  if(readConsent()==='off'||!song.paused||mode==='local')return
+  startDefault(false)
  }
- const fetchBlob=url=>new Promise((resolve,reject)=>{
-  const c=new AbortController()
-  let last=Date.now(),bytes=0,total=0
-  const timer=setInterval(()=>{if(Date.now()-last>8000)c.abort()},1000)
-  ;(async()=>{
-   const res=await fetch(url,{signal:c.signal})
-   if(!res.ok||!res.body)throw new Error('http '+res.status)
-   total=Number(res.headers.get('content-length'))||0
-   last=Date.now()
-   const reader=res.body.getReader(),chunks=[]
-   while(true){
-    const {done,value}=await reader.read()
-    if(done)break
-    last=Date.now()
-    chunks.push(value)
-    bytes+=value.byteLength
-    if(wantPlay&&mode==='default'&&total)showLoading(Math.min(.99,bytes/total))
-   }
-   if(!bytes||(total&&bytes!==total))throw new Error('incomplete')
-   return new Blob(chunks,{type:'audio/mp4'})
-  })().then(b=>{clearInterval(timer);resolve(b)},e=>{clearInterval(timer);reject(e)})
- })
- const loadDefault=()=>{
-  if(location.protocol==='file:')return Promise.resolve(defaultSrc)
-  if(defaultUrl)return Promise.resolve(defaultUrl)
-  if(loadingPromise)return loadingPromise
-  loadingPromise=(async()=>{
-   for(const url of mirrors){
-    try{
-     const blob=await fetchBlob(url)
-     defaultUrl=URL.createObjectURL(blob)
-     return defaultUrl
-    }catch{}
-   }
-   throw new Error('all mirrors failed')
-  })().catch(e=>{loadingPromise=null;throw e})
-  return loadingPromise
+ const clearAuto=()=>{
+  autoArmed=false
+  for(const t of GESTURES)window.removeEventListener(t,onGesture,true)
  }
- const playSong=()=>song.play().catch(e=>{
-  if(e.name==='NotAllowedError')copy(track,'请点击播放按钮')
- })
- const startDefault=()=>{
+ const armAuto=()=>{
+  if(autoArmed||readConsent()==='off')return
+  autoArmed=true
+  for(const t of GESTURES)window.addEventListener(t,onGesture,true)
+ }
+ const playSong=fromAuto=>{
+  if(!fromAuto)copy(music,'♫ 加载中')
+  song.play().then(()=>writeConsent('on')).catch(e=>{
+   if(fromAuto){
+    wantPlay=false
+    copy(music,'♫ 背景乐')
+    toggle.textContent='▶'
+    armAuto()
+   }else{
+    copy(music,'♫ 背景乐')
+    toggle.textContent='▶'
+    if(e.name==='NotAllowedError')copy(track,'请点击播放按钮')
+   }
+  })
+ }
+ const startDefault=fromAuto=>{
+  const switching=mode!=='default'
   mode='default'
   wantPlay=true
   copy(track,defaultKey)
-  if(direct){
-   if(song.getAttribute('src')!==defaultSrc)song.src=defaultSrc
-   seek.disabled=false
-   showTime()
-   playSong()
-   return
-  }
-  if(defaultUrl||location.protocol==='file:'){
-   const src=defaultUrl||defaultSrc
-   if(song.src!==new URL(src,location.href).href)song.src=src
-   playSong()
-   return
-  }
-  showLoading(0)
-  loadDefault().then(url=>{
-   if(mode!=='default')return
-   song.src=url
-   if(wantPlay)playSong()
-   else{seek.disabled=false;showTime()}
-  }).catch(()=>{
-   if(mode!=='default')return
-   wantPlay=false
-   copy(track,'音乐加载失败，请点击重试')
-   copy(music,'♫ 背景乐')
-   seek.disabled=false
-   showTime()
-   toggle.textContent='▶'
-  })
+  if(switching){mirrorIdx=0;song.src=mirrors[mirrorIdx]}
+  seek.disabled=false
+  showTime()
+  playSong(fromAuto)
  }
  const stopOrPause=()=>{
   wantPlay=false
+  clearAuto()
+  writeConsent('off')
   song.pause()
-  if(!defaultUrl&&loadingPromise&&mode==='default'){
-   seek.disabled=false
-   showTime()
-  }
   copy(music,'♫ 背景乐')
   toggle.textContent='▶'
+  showTime()
  }
  const togglePlay=()=>{
   if(wantPlay||!song.paused)stopOrPause()
-  else if(mode==='local'){wantPlay=true;playSong()}
-  else startDefault()
+  else{
+   clearAuto()
+   if(mode==='local'){wantPlay=true;playSong(false)}
+   else startDefault(false)
+  }
  }
  toggle.onclick=togglePlay
- get('music').addEventListener('click',togglePlay)
+ music.addEventListener('click',togglePlay)
  get('choose').onclick=()=>file.click()
- get('builtin').onclick=startDefault
+ get('builtin').onclick=()=>startDefault(false)
  file.onchange=()=>{
   const item=file.files[0]
   if(!item)return
   file.value=''
+  clearAuto()
   song.pause()
   if(localUrl)URL.revokeObjectURL(localUrl)
   localUrl=URL.createObjectURL(item)
@@ -273,27 +239,41 @@ html:lang(en) small{letter-spacing:1px}
   delete track.dataset.copy
   track.textContent=item.name
   copy(get('choose'),'更换音频')
-  playSong()
+  playSong(false)
  }
  seek.oninput=()=>{if(song.duration)song.currentTime=seek.value/1000*song.duration}
- song.onloadedmetadata=()=>{if(!wantPlay||!song.paused)seek.disabled=false;if(!wantPlay||!song.paused)showTime()}
- song.onprogress=()=>{if(direct)showTime()}
+ song.onloadedmetadata=showTime
+ song.onprogress=showTime
  song.oncanplay=showTime
  song.ontimeupdate=showTime
- song.onplaying=()=>{wantPlay=false;seek.disabled=false;copy(music,'♫ 播放中');toggle.textContent='⏸';showTime()}
+ song.onplaying=()=>{wantPlay=false;seek.disabled=false;writeConsent('on');copy(music,'♫ 播放中');toggle.textContent='⏸';showTime()}
  song.onpause=()=>{copy(music,'♫ 背景乐');toggle.textContent='▶';showTime()}
  song.onerror=()=>{
-  if(mode==='default')return
+  if(mode==='default'){
+   if(mirrorIdx<mirrors.length-1){
+    mirrorIdx++
+    song.src=mirrors[mirrorIdx]
+    if(wantPlay)song.play().catch(()=>{})
+   }else if(wantPlay){
+    wantPlay=false
+    copy(track,'音乐加载失败，请点击重试')
+    copy(music,'♫ 背景乐')
+    toggle.textContent='▶'
+    armAuto()
+   }
+   return
+  }
   wantPlay=false
   copy(track,'无法播放此文件，请更换音频。')
   copy(music,'♫ 背景乐')
   toggle.textContent='▶'
  }
- if(!direct)setTimeout(()=>{
-  loadDefault().then(url=>{
-   if(mode==='default'&&!song.src)song.src=url
-  }).catch(()=>{})
- },1200)
+
+ song.src=mirrors[0]
+ if(readConsent()!=='off')setTimeout(()=>{
+  if(readConsent()==='off'||!song.paused)return
+  startDefault(true)
+ },300)
 })()
 </script>
 </section><p id="hint">移动鼠标追星　·　停下抱星入睡　·　轻点跳跃</p>
