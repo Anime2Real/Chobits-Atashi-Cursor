@@ -2,7 +2,7 @@ const options = {
   height:[96,112,132,184], opacity:[50,70,85,100],
   distance:[0,24,48,72,96,120], gap:[0,12,24,36,48,72,96,120]
 }
-const defaults = {height:112,opacity:100,distance:48,gap:24,trail:true,audio:false}
+const defaults = {height:112,opacity:100,distance:48,gap:24,trail:true,audio:false,purple:false}
 function settings(raw){
   const result={...defaults}
   for(const key of Object.keys(result)){

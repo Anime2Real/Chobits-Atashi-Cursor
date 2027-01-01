@@ -18,5 +18,5 @@ test('portable desktop uses display-local DIP coordinates and stays out of taskb
 })
 test('invalid saved settings fall back independently, preserving zeros and false',()=>{
  assert.deepEqual(state.settings({height:-1,opacity:0,trail:false,audio:'true',distance:0,gap:0}),
-  {height:112,opacity:100,trail:false,audio:false,distance:0,gap:0})
+  {height:112,opacity:100,trail:false,audio:false,purple:false,distance:0,gap:0})
 })

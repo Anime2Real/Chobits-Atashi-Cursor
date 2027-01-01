@@ -1,3 +1,4 @@
+import {appearanceControls} from './appearance.mjs'
 import {localStage,trailTile} from '../../desktop/viewport.mjs'
 import {connect,desktopFPS} from '../../desktop/bridge.mjs'
 const desktop=typeof ATASHI_DESKTOP!=='undefined'&&ATASHI_DESKTOP
@@ -12,6 +13,7 @@ const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,5000)
 const actor=rig()
 scene.add(actor.pet)
+if(!desktop)appearanceControls(actor.setPurple)
 function sprite(draw){
  const c=document.createElement('canvas');c.width=c.height=256
  const ctx=c.getContext('2d');ctx.translate(128,128);draw(ctx)
@@ -193,7 +195,7 @@ if(desktop){
  window.addEventListener("resize",wake)
  intro=false
  mode(false)
- host=connect({wake,sample,target,size,getPet:()=>pet,sound:$('sound'),dust,reset:()=>strokes.reset()})
+ host=connect({setPurple:actor.setPurple,wake,sample,target,size,getPet:()=>pet,sound:$('sound'),dust,reset:()=>strokes.reset()})
 }
 // Verlet velocities and distance constraints run at a fixed 120 Hz.
 const tick=1/120

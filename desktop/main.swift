@@ -26,6 +26,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     var wheelMonitor: Any?
     var scroll = ScrollToss()
     var revealTimer: Timer?
+    var purple = false
     var wheelToss = false
     var clickJump = true
     var distance = 48
@@ -54,6 +55,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             verticalGap = defaults.object(forKey:"verticalGap") as? Int ?? (distance == 0 ? 0 : 24)
             height = defaults.integer(forKey:"height")
             trail = defaults.bool(forKey:"trail")
+            purple = defaults.bool(forKey:"purple")
             audio = defaults.bool(forKey:"audio")
         }
         status.button?.image = NSImage(systemSymbolName:"star.fill",accessibilityDescription:"Atashi")
@@ -121,6 +123,10 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             item("跳一下","jump")
             item("抛星星","toss")
             m.addItem(.separator())
+            let colors=NSMenu()
+            m.addItem(withTitle:"角色颜色",action:nil,keyEquivalent:"").submenu=colors
+            item("淡粉色","pink",!purple,in:colors)
+            item("深紫色","purple",purple,in:colors)
             let sizes=NSMenu()
             m.addItem(withTitle:"角色大小 · \(height) pt",action:nil,keyEquivalent:"").submenu=sizes
             for (n,title) in [(96,"小"),(Self.defaultHeight,"默认"),(132,"中"),(184,"大")] {
@@ -201,6 +207,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         case "fullscreen": companion.hideFullscreen.toggle();refreshDisplay()
         case "clickJump": clickJump.toggle()
         case "cursor": replaceCursor.toggle();resetPointer()
+        case "pink","purple": purple = key=="purple"
         case "trail": trail.toggle()
         case "audio": audio.toggle()
         case "jump","toss":
@@ -216,6 +223,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             defaults.set(distance,forKey:"distance")
             defaults.set(verticalGap,forKey:"verticalGap")
             defaults.set(height,forKey:"height")
+            defaults.set(purple,forKey:"purple")
             defaults.set(trail,forKey:"trail")
             defaults.set(audio,forKey:"audio")
         }
@@ -227,7 +235,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         resetPointer()
         updateWheel()
         previous=nil
-        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(paused),\(distance),\(verticalGap),\(clickJump))") }
+        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(paused),\(distance),\(verticalGap),\(clickJump),\(purple))") }
     }
     @objc func powerChanged(_ note:Notification) {
         let wasActive = suspended.isEmpty
@@ -418,14 +426,15 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         guard companion.opacity==70 && !companion.avoidEdges && !companion.hideFullscreen else {exit(14)}
         select("clickJump")
         select("96")
+        select("purple")
         select("trail")
         view.evaluateJavaScript("atashi.move(640,270,false,false);atashi.action('wheel',-1);atashi.inspect()"){ result,_ in
             guard let state=result as? [String:Any], state["size"] as? Int==96,state["distance"] as? Int==0,
                   state["verticalGap"] as? Int==36, state["clickJump"] as? Bool==false,
-                  state["trail"] as? Bool==false, state["kind"] as? String=="toss" else {exit(9)}
+                  state["purple"] as? Bool==true, state["trail"] as? Bool==false, state["kind"] as? String=="toss" else {exit(9)}
             select("reset")
             guard self.height==112 && self.distance==48 && self.verticalGap==24 && !self.wheelToss &&
-                  self.trail && self.clickJump && self.companion.opacity==100 else {exit(28)}
+                  !self.purple && self.trail && self.clickJump && self.companion.opacity==100 else {exit(28)}
             print("Menu checks passed")
             select("quit")
         }

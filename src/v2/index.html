@@ -20,10 +20,16 @@ aside{position:fixed;right:4%;top:5%;z-index:3;background:#fffcf8ed;border-radiu
 aside button{font-size:13px;padding:8px 13px}
 @media(max-width:640px),(max-height:560px){aside{top:2%}aside button{font-size:12px;padding:7px 9px}}
 @media(max-width:360px){small{letter-spacing:1px}}
+#appearance{display:flex;width:max-content;margin:0 auto 10px;gap:3px;padding:4px;font-size:13px}
+#appearance button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px}
+#appearance button[aria-pressed=true]{background:#f4e6ef;color:#4c293f;box-shadow:inset 0 0 0 1px #956083}
+#pink:before,#purple:before{content:"";width:13px;height:13px;border-radius:50%;box-shadow:0 0 0 1px #60395040;background:#f2c0de}
+#purple:before{background:#703c71}
+@media(max-width:640px),(max-height:560px){#appearance{font-size:12px;margin-bottom:5px}#appearance button{padding:6px 8px}}
 </style>
 <canvas id="scene"></canvas><header><h1>Atashi</h1><small>V2.4　·　</small><small>✦　星を追いかけて</small></header>
 <aside><button id="night" aria-pressed="false">月夜</button><button id="sound" aria-pressed="false">音效关</button></aside>
 <canvas id="dust"></canvas><canvas id="stage"></canvas>
-<footer><p id="hint">移动鼠标追星　·　停下抱星入睡　·　轻点跳跃</p>
+<footer><section id="appearance" aria-label="角色颜色"><button id="pink" aria-pressed="true">淡粉色</button><button id="purple" aria-pressed="false">深紫色</button></section><p id="hint">移动鼠标追星　·　停下抱星入睡　·　轻点跳跃</p>
 <section><button id="free">自由追星</button><button id="orbit">环绕演示</button><button id="rest">待机演示</button><button id="interact">互动演示</button><label>大小<input id="size" type="range" min="90" max="360" value="220"></label></section></footer>
 <script src="chase/demo.js"></script></html>

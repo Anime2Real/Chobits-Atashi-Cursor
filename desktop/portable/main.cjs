@@ -35,7 +35,7 @@ function sync(){
   if(!ready||windowed)return
   last=null
   win.setOpacity(prefs.opacity/100)
-  send('configure',prefs.height,prefs.trail,prefs.audio,paused(),prefs.distance,prefs.gap,false)
+  send('configure',prefs.height,prefs.trail,prefs.audio,paused(),prefs.distance,prefs.gap,false,prefs.purple)
   if(paused()){win.hide();return}
   poll()
   if(!win.isVisible())win.showInactive()
@@ -69,6 +69,9 @@ function updateMenu(){
     {type:'separator'},action('跳一下','jump'),action('抛星星','toss'),
     {type:'separator'},choice('角色大小','height'),choice('透明度','opacity','%'),
     choice('水平距离','distance'),choice('竖直留白','gap'),
+    {label:'角色颜色',submenu:['淡粉色','深紫色'].map((label,i)=>({
+      label,type:'radio',checked:prefs.purple===!!i,click:()=>change({purple:!!i})
+    }))},
     toggle('星光拖尾','trail'),toggle('互动音效','audio'),
     {type:'separator'},{label:'重新加载角色',click:()=>{failures=0;win.reload()}},
     {label:'退出 Atashi',click:()=>app.quit()}

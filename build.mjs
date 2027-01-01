@@ -35,6 +35,11 @@ const nav = `<nav aria-label="Mac 桌面版" class="mac">
   <a href="${releases}">全部版本 ↗</a>
 </nav>`
 const css = `
+#player{position:fixed;inset:auto 0 min(24vh,170px);margin:0 auto;width:min(340px,94vw);max-height:75dvh;padding:16px 18px;border:1px solid white;border-radius:20px;background:#fffcf8;color:#603950;box-shadow:0 12px 44px #36234435;text-align:left;pointer-events:auto}
+#player button[aria-label]{float:right;font-size:20px;padding:0 8px}
+#track{margin:14px 0;font-size:13px;overflow-wrap:anywhere}
+#song:not([hidden]){display:block;width:100%;height:42px;margin-bottom:12px}
+#player #choose{background:#793959;color:#fff}
 nav{position:fixed;z-index:3;font-size:12px}
 nav a{color:inherit;text-underline-offset:3px}
 .mac{left:4%;top:calc(5% + 88px)}
@@ -67,4 +72,5 @@ nav a{color:inherit;text-underline-offset:3px}
   .versions{flex-direction:row}
 }
 `
-writeFileSync('docs/index.html',html.replace('<small>V2.4', '<small>Web V2.4').replace('</style>',css+'</style>').replace('<footer>',nav+'<footer>'))
+const player=readFileSync('src/v2/music.html','utf8')
+writeFileSync('docs/index.html',html.replace('</button></section><p id="hint">',()=>'</button>'+player+'</section><p id="hint">').replace('<small>V2.4', '<small>Web V2.4').replace('</style>',css+'</style>').replace('<footer>',nav+'<footer>'))

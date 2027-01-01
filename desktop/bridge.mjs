@@ -8,7 +8,7 @@ export function desktopFPS(pet,target){
 
 // Keep the simulation and gesture recognizer in raw pointer coordinates.
 // Only the rendered character and held star move aside after a catch.
-export function connect({sample,target,size,getPet,sound,dust,reset,wake=()=>{}}){
+export function connect({sample,target,size,getPet,sound,dust,reset,setPurple=()=>{},wake=()=>{}}){
  let initialized=false,enabled=false,start=null
  let px=0,py=0,from=0,to=0,fromY=0,toY=0,elapsed=0
  let left=false,belowLine=false
@@ -85,7 +85,9 @@ export function connect({sample,target,size,getPet,sound,dust,reset,wake=()=>{}}
   }
  }
  window.atashi={
-  configure(height,trail,audio,paused,distance=48,verticalGap=distance===0?0:24,clickJump=true){
+  configure(height,trail,audio,paused,distance=48,verticalGap=distance===0?0:24,clickJump=true,purple=false){
+   config.purple=purple
+   setPurple(purple)
    config.clickJump=clickJump
    size.value=height
    config.distance=distance
@@ -130,7 +132,7 @@ export function connect({sample,target,size,getPet,sound,dust,reset,wake=()=>{}}
   inspect(){
    const {x,y,hug,air,fx}=getPet()
    return {x:x+config.offset,y:y+config.offsetY,hug,air,kind:fx.kind,drag:target.drag,trail:config.trail,
-    clickJump:config.clickJump,offset:config.offset,distance:config.distance,verticalGap:config.verticalGap,size:+size.value,paused:config.paused,frames:config.frames||0}
+    purple:config.purple,clickJump:config.clickJump,offset:config.offset,distance:config.distance,verticalGap:config.verticalGap,size:+size.value,paused:config.paused,frames:config.frames||0}
   }
  }
  return config

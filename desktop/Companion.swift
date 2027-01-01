@@ -195,6 +195,7 @@ extension Desktop {
         replaceCursor=true
         trail=true
         audio=false
+        purple=false
         wheelToss=false
         companion.opacity=100
         companion.avoidEdges=true

@@ -1,3 +1,4 @@
+import {outfit} from './appearance.mjs'
 import * as T from 'three'
 import {createModel} from './model.js'
 import {EarChain,links} from './ears.mjs'
@@ -220,7 +221,7 @@ export function rig(){
   pivot.set(0,y,z).applyQuaternion(m.quaternion)
   m.position.set(0,y+dy,z+dz).sub(pivot)
  }
- return {pet,chains,update(f,t,dt,parking){
+ return {pet,chains,setPurple:outfit(parts),update(f,t,dt,parking){
   const {air,hug,rest,fx}=f
   const sway=-.052*(parking?.sway??0)+fx.dizzy*.28*sin(fx.age*9)+fx.pet*.14*sin(fx.age*6)
   parts.Hood.material.uniforms.dizzy.value=fx.dizzy

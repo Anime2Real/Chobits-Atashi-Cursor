@@ -1,0 +1,38 @@
+<button id="music" popovertarget="player">♫ 背景乐</button>
+<div id="player" popover>
+  <strong>本地背景乐</strong><button popovertarget="player" popovertargetaction="hide" aria-label="关闭播放器">×</button>
+  <div id="track" role="status">选择音频后循环播放，文件不会上传。</div>
+  <audio id="song" loop controls hidden></audio>
+  <input type="file" id="audioFile" accept="audio/*" hidden>
+  <button id="choose">选择本地音频</button>
+</div>
+<script>
+(()=>{
+ const get=id=>document.getElementById(id)
+ const song=get('song'),file=get('audioFile'),track=get('track'),music=get('music')
+ let url
+ get('choose').onclick=()=>file.click()
+ file.onchange=async()=>{
+  const item=file.files[0]
+  if(!item)return
+  file.value=''
+  song.pause()
+  if(url)URL.revokeObjectURL(url)
+  url=URL.createObjectURL(item)
+  song.src=url
+  song.hidden=false
+  track.textContent=item.name
+  get('choose').textContent='更换音频'
+  try{await song.play()}catch(e){
+   if(e.name==='NotAllowedError')track.textContent='请点击播放按钮'
+  }
+ }
+ song.onplaying=()=>music.textContent='♫ 播放中'
+ song.onpause=()=>music.textContent='♫ 背景乐'
+ song.onerror=()=>{
+  track.textContent='无法播放此文件，请更换音频。'
+  song.hidden=true
+  music.textContent='♫ 背景乐'
+ }
+})()
+</script>
