@@ -35,7 +35,7 @@ function pigment(color,shade,head){
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 p,n;
    uniform vec3 base,shadow;
-   uniform float lids,joy;
+   uniform float lids,joy,dizzy;
    float fill(float d){float a=max(.04,fwidth(d)*.55);return 1.-smoothstep(-a,a,d);}
    void main(){
     float light=dot(normalize(n),normalize(vec3(-.35,.65,.78)));
@@ -54,6 +54,11 @@ function pigment(color,shade,head){
       float bend=(1.-2.*joy)*lids;
       eye.y+=bend*(5.-6.*pow(min(abs(eye.x)/width,1.),2.));
       float oval=length(eye/vec2(width,mix(24.5,1.95,lids)))-1.;
+      vec2 q=eye/vec2(14.,17.);
+      float radius=length(q);
+      float phase=radius*10.-atan(q.y,q.x+.0001);
+      float spiral=max(abs(sin(phase*.5))-.56,radius-1.);
+      float ink=mix(fill(oval),fill(spiral),dizzy);
       // Place the mouth in projected horizontal coordinates so it follows
       // the cheek silhouette without wrapping around to the rear.
       vec2 heading=normalize(vec2(viewMatrix[0][2],viewMatrix[2][2]));
@@ -72,7 +77,7 @@ function pigment(color,shade,head){
       vec2 b=mix(vec2(5.,-5.),slope,flatten);
       float mouth=min(length(lip-a*clamp(dot(lip,a)/dot(a,a),0.,1.)),
                       length(lip-b*clamp(dot(lip,b)/dot(b,b),0.,1.)))-1.25;
-      col=mix(col,vec3(.011,.006,.012),max(fill(oval)*smoothstep(.05,.31,normalize(n).z),fill(mouth)*visible));
+      col=mix(col,vec3(.011,.006,.012),max(ink*smoothstep(.05,.31,normalize(n).z),fill(mouth)*visible));
      }
     #endif
     gl_FragColor=vec4(col,1.);

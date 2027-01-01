@@ -1,3 +1,4 @@
+import {Gestures,demo} from './gestures.mjs'
 import * as T from 'three'
 import {Follower,clamp} from './motion.mjs'
 import {rig} from './rig.js'
@@ -34,6 +35,20 @@ const star=sprite(g=>{
  g.beginPath();g.moveTo(-60,-22);g.lineTo(-25,-28);g.lineTo(-10,-57);g.stroke()
 })
 star.renderOrder=2
+const hearts=[],sparks=[]
+for(let i=0;i<3;i++){
+ const heart=sprite(g=>{
+  g.beginPath();g.moveTo(0,93)
+  g.bezierCurveTo(-174,-20,-64,-134,0,-60)
+  g.bezierCurveTo(64,-134,174,-20,0,93)
+  g.fillStyle='#ff91ac';g.fill()
+  g.lineWidth=10;g.strokeStyle='#a54a70';g.stroke()
+ })
+ hearts.push(heart)
+ const spark=star.clone()
+ spark.material=star.material.clone()
+ scene.add(spark);sparks.push(spark)
+}
 const target={x:0,y:0,idle:0}
 let w,h,dpr,pet,last=performance.now(),clock=0,auto=true,intro=true
 function background(){
@@ -67,27 +82,70 @@ function resize(){
  else{pet.x=clamp(pet.x,0,w);pet.y=clamp(pet.y,0,h)}
 }
 resize();window.addEventListener('resize',resize)
-let demoTime=0
-function mode(value,preview=false){
+let demoTime=0,press=null,show=false
+const strokes=new Gestures()
+const hint=$('hint')
+const tips='轻点跳跃 · 拖动伸手 · 左右轻抚或快摇 · 滚轮抛星'
+function mode(value,preview=false,interactive=false){
  target.preview=preview
+ show=interactive
+ press=null
+ target.drag=false
+ strokes.reset()
+ pet.fx.kind=''
  demoTime=0
+ hint.textContent=preview?'抱星 · 坐下 · 入睡 · 苏醒':value?'移动鼠标追星 · 停下抱星 · 轻点跳跃':tips
  $('rest').setAttribute('aria-pressed',preview)
- auto=value;canvas.style.cursor=auto?'default':'none'
- $('orbit').setAttribute('aria-pressed',auto);$('free').setAttribute('aria-pressed',!auto&&!preview)
+ $('interact').setAttribute('aria-pressed',show)
+ auto=value;canvas.style.cursor=auto||show||preview?'default':'none'
+ $('orbit').setAttribute('aria-pressed',auto);$('free').setAttribute('aria-pressed',!auto&&!preview&&!show)
 }
 mode(true)
 $('free').onclick=()=>{intro=false;mode(false)}
 $('orbit').onclick=()=>{intro=false;mode(true)}
 $('rest').onclick=()=>{intro=false;mode(false,true)}
+$('interact').onclick=()=>{intro=false;mode(false,false,true)}
+function sample(x,y,t){
+ if(x===target.x&&y===target.y)return
+ if(Math.hypot(x-target.x,y-target.y)>.5)target.idle=0
+ target.x=x;target.y=y
+ if(target.drag)return
+ const kind=strokes.sample(x,y,t)
+ if(kind&&pet.jump>=.9)pet.fx.start(kind)
+}
 function aim(e){
- if(target.preview)return
+ if(!e.isPrimary||target.preview||show)return
  if(intro){intro=false;mode(false)}
  if(auto)return
- if(Math.hypot(e.clientX-target.x,e.clientY-target.y)>.5)target.idle=0
- target.x=e.clientX;target.y=e.clientY
+ if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>7)target.drag=true
+ sample(e.clientX,e.clientY,e.timeStamp/1000)
 }
 canvas.onpointermove=aim
-canvas.onpointerdown=e=>{if(target.preview)mode(false);aim(e);pet.requestJump()}
+canvas.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return
+ if(target.preview||show||auto){intro=false;mode(false)}
+ strokes.reset()
+ pet.fx.kind=''
+ press={x:e.clientX,y:e.clientY,id:e.pointerId}
+ canvas.setPointerCapture(e.pointerId)
+ aim(e)
+}
+canvas.onpointerup=e=>{
+ if(press?.id!==e.pointerId)return
+ aim(e)
+ if(!target.drag)pet.requestJump()
+ press=null
+ target.drag=false
+ target.idle=0
+ strokes.reset()
+}
+canvas.onlostpointercapture=canvas.onpointercancel=()=>{press=null;target.drag=false}
+canvas.onwheel=e=>{
+ if(e.ctrlKey||!e.deltaY||press)return
+ e.preventDefault()
+ if(target.preview||show||auto){intro=false;mode(false)}
+ if(!pet.fx.kind)pet.fx.start('toss',Math.sign(e.deltaY))
+}
 // Verlet velocities and distance constraints run at a fixed 120 Hz.
 const tick=1/120
 let pending=tick
@@ -97,6 +155,16 @@ function frame(now){
  if(auto){
   const angle=clock*1.22
   target.x=w*(.5+.33*cos(angle));target.y=h*(.42+.26*sin(angle));target.idle=0
+ }else if(show){
+  const before=demoTime
+  demoTime=(demoTime+dt)%13
+  if(demoTime<before)strokes.reset()
+  const input=demo(demoTime,w,h)
+  target.drag=input.drag
+  target.idle+=dt
+  sample(input.x,input.y,demoTime)
+  if(before<11.45&&demoTime>=11.45)pet.fx.start('toss')
+  hint.textContent=demoTime<4?'轻轻左右抚摸':demoTime<8.1?'快速摇晃 · 晕乎乎坐下':demoTime<10.2?'按住拖动 · 伸手够星星':'滚动滚轮 · 抛起星星'
  }else if(target.preview){
   demoTime=(demoTime+dt)%12
   const u=clamp((demoTime-9.7)/2.3,0,1)
@@ -120,6 +188,24 @@ function frame(now){
  star.position.set(T.MathUtils.lerp(target.x-w/2,x,pet.hug),
   T.MathUtils.lerp(h/2-target.y,y+k*(cradle-48),pet.hug),k*(380-(288+24*sit)*pet.hug))
  star.scale.setScalar(k*129*(1-.1*sit));star.material.rotation=.09*sin(clock*3)*(1-pet.hug)+.13*play*sin(rock)
+ const fx=pet.fx
+ star.position.y+=fx.toss*Math.min(238*k,Math.max(0,h/2-star.position.y-60*k))
+ star.material.rotation+=fx.spin
+ if(fx.toss>0){
+  star.position.x+=k*134*sin(fx.spin)
+  star.position.z+=k*290*T.MathUtils.smoothstep(fx.toss,0,.26)
+ }
+ for(let i=0;i<3;i++){
+  const heart=hearts[i],spark=sparks[i]
+  heart.visible=fx.pet>.01
+  spark.visible=fx.dizzy>.01
+  const u=(fx.age*.85+i/3)%1,a=fx.age*5+2*PI*i/3
+  heart.position.set(x+k*(i===1?-1:1)*(100+25*sin(u*PI)),y+k*(65+150*u),k*400)
+  heart.scale.setScalar(k*43*fx.pet*sin(PI*u))
+  spark.position.set(x+k*115*cos(a),y+k*(199-58*sit+21*sin(a)),k*400)
+  spark.scale.setScalar(k*(39+7*sin(a))*fx.dizzy)
+  spark.material.rotation=-a
+ }
  renderer.render(scene,camera)
  requestAnimationFrame(frame)
 }

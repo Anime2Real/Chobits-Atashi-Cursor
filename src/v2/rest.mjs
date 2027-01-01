@@ -14,11 +14,11 @@ export class Rest {
   this.nextBlink=2.4
  }
  get sit(){return ease(this.seat)}
- step(dt,holding,preview){
+ step(dt,holding,preview,dizzy=false){
   this.elapsed=holding?this.elapsed+dt:0
   const t=this.elapsed
   const [lookAt,sitAt,playAt,sleepAt]=preview?[1,2.3,3.4,6.1]:[3,8,15,30]
-  this.seat=min(1,max(0,this.seat+dt*(t>=sitAt?1/.78:-1/.39)))
+  this.seat=min(1,max(0,this.seat+dt*(dizzy?1/.45:t>=sitAt?1/.78:-1/.39)))
   this.sleep=approach(this.sleep,+(t>=sleepAt),holding?2.6:10,dt)
   this.play=approach(this.play,+(t>=playAt&&t<sleepAt-.35),holding?4:13,dt)
   this.look=approach(this.look,+(t>=lookAt&&t<sitAt+.35),holding?4:12,dt)

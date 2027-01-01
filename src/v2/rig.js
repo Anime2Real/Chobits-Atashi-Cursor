@@ -121,6 +121,7 @@ export function rig(){
    // In the turntable the camera moves. Here the head itself rotates.
    m.material.fragmentShader=m.material.fragmentShader.replaceAll('viewMatrix','headView')
    m.material.uniforms.lids={value:0}
+   m.material.uniforms.dizzy={value:0}
    m.material.uniforms.joy={value:0}
    m.material.uniforms.headView={value:new T.Matrix4()}
    m.material.fragmentShader='uniform mat4 headView;\n'+m.material.fragmentShader
@@ -156,11 +157,13 @@ export function rig(){
   m.position.set(0,y+dy,z+dz).sub(pivot)
  }
  return {pet,chains,update(f,t,dt){
-  const {air,hug,rest}=f
+  const {air,hug,rest,fx}=f
+  const sway=fx.dizzy*.28*sin(fx.age*9)+fx.pet*.14*sin(fx.age*6)
+  parts.Hood.material.uniforms.dizzy.value=fx.dizzy
   const {sit,sleep,rock,play}=rest
   seated.value=sit
-  parts.Hood.material.uniforms.lids.value=rest.lids
-  parts.Hood.material.uniforms.joy.value=rest.smile
+  parts.Hood.material.uniforms.lids.value=Math.max(rest.lids,fx.pet)*(1-fx.dizzy)
+  parts.Hood.material.uniforms.joy.value=Math.max(rest.smile,fx.pet)
   const {feet,drive,lean,bounce,roll,swing}=gait(f)
   cloth.fromArray(hem.step(f,dt))
   const rise=bounce+(1.7+sleep)*sin(rest.breath)*(1-drive)-58*sit
@@ -173,9 +176,9 @@ export function rig(){
   motion.set(lift,air)
   const guide={lift,sideView:sideView.value,bank:bank.value,fold:fold.value,bob:bob.value}
   for(const chain of chains)chain.step(dt,f,guide)
-  parts.Hood.rotation.z=roll+.17*sleep+.065*play*sin(rock*.5)+.045*rest.look
-  pose(parts.Hood,176,0,lean+rest.nod,rise-5*sleep,0)
-  parts.Dress.rotation.z=roll*.6
+  parts.Hood.rotation.z=roll+sway+.17*sleep+.065*play*sin(rock*.5)+.045*rest.look
+  pose(parts.Hood,176,0,lean+rest.nod-.19*fx.toss-.09*fx.pet,rise-5*sleep,0)
+  parts.Dress.rotation.z=roll*.6+sway*.35
   pose(parts.Dress,165,0,lean*.65,rise,0)
   // Fold the legs under the hem before bringing the toes forward.
   const foldLeg=T.MathUtils.smoothstep(sit,0,.46)
@@ -192,7 +195,10 @@ export function rig(){
    foot.parent.scale.y=1-.36*foldLeg*(1-reveal)
    foot.position.x=s*22*sit
    foot.position.y+=9*kick
-   pose(hand,136,38,s*swing*.4-.36*air,rise+14*hug+9*air+play*(6+5*s)*sin(rock),(63+28*extend)*hug-4*drive-8*air)
+   const stretch=fx.reach*(.85+.15*s*sin(t*10))
+   pose(hand,136,38,s*swing*.4-.36*air-.68*stretch,rise+14*hug+9*air+play*(6+5*s)*sin(rock),(63+28*extend)*hug-4*drive-8*air)
+   hand.position.y+=15*stretch+18*fx.toss
+   hand.position.z+=18*stretch
    hand.position.x=s*(10*hug-3*air-4*drive)
   }
  }}

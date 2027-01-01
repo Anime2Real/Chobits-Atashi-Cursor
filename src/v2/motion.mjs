@@ -1,3 +1,4 @@
+import {Reaction} from './gestures.mjs'
 import {Rest} from './rest.mjs'
 import {stride} from './gait.mjs'
 const {sin,cos,atan2,exp,hypot,PI}=Math
@@ -8,6 +9,7 @@ const damp=(a,b,k,dt)=>a+(b-a)*(1-exp(-k*dt))
 export class Follower {
  constructor(x,y){
   this.rest=new Rest()
+  this.fx=new Reaction()
   Object.assign(this,{x,y,yaw:0,turn:0,run:0,phase:0,speed:0,push:0,brake:0,lift:0,wind:0,hug:0,wait:1,air:0,jump:1,queued:false,crouch:0,pivot:0,support:1,bank:0})
  }
  requestJump(){
@@ -16,8 +18,11 @@ export class Follower {
   else this.queued=true
  }
  step(dt,star,k,w,h){
+  const fx=this.fx
+  fx.step(dt,star.drag)
+  const reacting=fx.kind==='pet'||fx.kind==='dizzy'
   const dx=star.x-this.x,dy=star.y-this.y,dist=hypot(dx,dy)
-  const moving=star.idle<.38&&!(this.hug>.9&&hypot(dx,dy-48*k)<8*k)
+  const moving=star.drag||star.idle<.38&&!(this.hug>.9&&hypot(dx,dy-48*k)<8*k)
   if(this.pendingJump&&this.rest.seat===0){
    this.pendingJump=false
    this.jump=0
@@ -47,7 +52,7 @@ export class Follower {
   const goalY=clamp(star.y-48*k*close,172*k,h-173*k)
   const ex=goalX-this.x,ey=goalY-this.y
   const err=hypot(ex,ey)
-  const turnHome=!moving&&this.wait>.18
+  const turnHome=reacting||!moving&&this.wait>.18
   let wanted=turnHome?0:this.yaw
   if(!turnHome&&dist>k*45)wanted=atan2(dx,dy/.78)
   let diff=wrap(wanted-this.yaw)
@@ -63,7 +68,7 @@ export class Follower {
   this.pivot=damp(this.pivot,pivot,pivot>this.pivot?30:12,dt)
   this.bank=damp(this.bank,clamp(this.turn/10,-1,1)*Math.min(1,this.speed/320+.55*pivot),16,dt)
   const forward=turnHome?1:ease((cos(diff)+.2)/1.2)
-  const travel=ready*Math.min(1350*k*dt,Math.max(0,err-gap)*(1-exp(-8*dt))*forward)
+  const travel=reacting?0:ready*Math.min(1350*k*dt,Math.max(0,err-gap)*(1-exp(-8*dt))*forward)
   if(err>0){this.x+=travel*ex/err;this.y+=travel*ey/err}
   const velocity=travel/(k*dt)
   this.run=damp(this.run,Math.min(1,velocity/480+Math.abs(this.turn)*.022),13,dt)
@@ -79,8 +84,8 @@ export class Follower {
   const response=wind>this.wind?10:this.wait>0?7:1.35
   this.wind=damp(this.wind,wind,response,dt)
   this.lift=damp(this.lift,this.wind,12,dt)
-  const catchable=close===1&&Math.abs(this.yaw)<.16&&this.jump>=.9&&err<10*k&&!this.pendingJump
-  this.rest.step(dt,catchable&&this.hug>.85,star.preview)
+  const catchable=!reacting&&close===1&&Math.abs(this.yaw)<.16&&this.jump>=.9&&err<10*k&&!this.pendingJump
+  this.rest.step(dt,catchable&&this.hug>.85,star.preview,fx.dizzy>.5&&fx.age>.48&&this.jump>=.9&&Math.abs(this.yaw)<.18)
   this.hug=damp(this.hug,catchable?1:0,catchable?12:30,dt)
  }
 }
