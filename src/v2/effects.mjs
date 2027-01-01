@@ -57,7 +57,8 @@ export function soundSwitch(button){
 
 // Sample by distance so slow movement and high refresh rates do not pile
 // more light onto the same point. A jump across the page starts a new path.
-const lifetime=1.34
+const lifetime=.65
+const maxSamples=36
 export class LightPath {
  constructor(){this.reset()}
  reset(){
@@ -81,7 +82,11 @@ export class LightPath {
      speck:Math.random()<.43,offset:Math.random()-.5,size:Math.random()})
    }
    this.carry=gap-(step-d)
-   if(points.length>170)points.splice(0,points.length-170)
+   if(points.length>maxSamples)points.splice(0,points.length-maxSamples)
+  }
+  // Fade by distance as well as time so a fast swipe keeps a short tail.
+  for(let i=0;i<points.length;i++){
+   points[i].fadeProgress=Math.max(points[i].age/lifetime,(points.length-1-i)/maxSamples)
   }
   this.x=x;this.y=y
  }
@@ -127,7 +132,7 @@ export function stardust(canvas){
   c.shadowBlur=0
   c.globalCompositeOperation=night?'lighter':'source-over'
   for(const p of path.points){
-   const u=p.age/lifetime,fade=1-u*u*(3-2*u)
+   const u=p.fadeProgress,fade=1-u*u*(3-2*u)
    const r=k*(88+32*Math.sin(Math.PI*u))
    c.globalAlpha=fade*(night ? .12 : .19)
    c.drawImage(stamp,p.x-r,p.y-r+18*k*u*u,2*r,2*r)
@@ -145,7 +150,7 @@ export function stardust(canvas){
   c.fillStyle=night?'#fffde5':'#fffef3'
   for(const p of path.points){
    if(!p.speck)continue
-   const u=p.age/lifetime
+   const u=p.fadeProgress
    glint(p.x+k*p.offset*36,p.y+k*(p.offset*155+32*u*u),
     k*(6+13*p.size)*(1-u*.65),Math.sin(Math.PI*u)**.65)
   }
