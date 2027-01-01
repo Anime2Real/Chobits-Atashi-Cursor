@@ -1,0 +1,46 @@
+const {sin,cos,atan2,exp,hypot,PI}=Math
+export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
+export const wrap=a=>atan2(sin(a),cos(a))
+const damp=(a,b,k,dt)=>a+(b-a)*(1-exp(-k*dt))
+export class Follower {
+ constructor(x,y){
+  Object.assign(this,{x,y,yaw:0,turn:0,run:0,phase:0,lag:0,lift:0,hug:0,wait:1,air:0,jump:1})
+ }
+ step(dt,star,k,w,h){
+  const dx=star.x-this.x,dy=star.y-this.y,dist=hypot(dx,dy)
+  const moving=star.idle<.22&&!(this.hug>.9&&hypot(dx,dy-48*k)<8*k)
+  this.jump+=dt
+  this.air=this.jump<.6?sin(this.jump*PI/.6):0
+  // Maintain a radial following distance. Changing direction never changes
+  // position directly, even when the pointer crosses the character.
+  if(moving||dist>k*310)this.wait=0
+  else this.wait+=dt
+  const close=ease(this.wait/.42)
+  const gap=(1-close)*k*214
+  const goalX=clamp(star.x,100*k,w-100*k)
+  const goalY=clamp(star.y-48*k*close,172*k,h-173*k)
+  const ex=goalX-this.x,ey=goalY-this.y
+  const err=hypot(ex,ey)
+  const turnHome=!moving&&this.wait>.18
+  let wanted=turnHome?0:this.yaw
+  if(!turnHome&&dist>k*45)wanted=atan2(dx,dy/.78)
+  let diff=wrap(wanted-this.yaw)
+  // For a near reversal prefer to show the face, not the back of the hood.
+  if(Math.abs(diff)>2.65&&Math.abs(sin(wanted))>.85&&cos(this.yaw+diff/2)<0)
+   diff-=Math.sign(diff)*2*PI
+  const rotation=clamp(diff*(1-exp(-16*dt)),-11*dt,11*dt)
+  this.yaw=wrap(this.yaw+rotation)
+  this.turn=damp(this.turn,rotation/dt,13,dt)
+  const forward=turnHome?1:.14+.86*ease((cos(diff)+.2)/1.2)
+  const travel=Math.min(1350*k*dt,Math.max(0,err-gap)*(1-exp(-8*dt))*forward)
+  if(err>0){this.x+=travel*ex/err;this.y+=travel*ey/err}
+  const velocity=travel/(k*dt)
+  this.run=damp(this.run,Math.min(1,velocity/480+Math.abs(this.turn)*.022),13,dt)
+  this.phase+=dt*(6+Math.min(14,velocity*.021))*Math.min(1,this.run*5)
+  this.lag=damp(this.lag,this.turn*.068,8,dt)
+  this.lift=damp(this.lift,this.run,6,dt)
+  const catchable=close===1&&Math.abs(this.yaw)<.16&&this.jump>.6&&hypot(dx,dy-48*k)<10*k
+  this.hug=damp(this.hug,catchable?1:0,catchable?12:30,dt)
+ }
+}

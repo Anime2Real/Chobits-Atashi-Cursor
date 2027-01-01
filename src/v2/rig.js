@@ -1,0 +1,136 @@
+import * as T from 'three'
+import {createModel} from './model.js'
+const {sin,cos}=Math
+// Bend each ear progressively from its anchored root. Use the same deformation
+// for the front surface and the back-facing outline.
+// Reuse the loft rings of the V2.2 resting mesh to form a swept running
+// shape. Ring order and winding stay identical throughout the transition.
+function flightShape(g,side){
+ const count=g.attributes.position.count,rows=count/96-1
+ const target=g.clone(),p=target.attributes.position
+ const weights=[],offsets=[]
+ // Mirror a single neutral path. The pose rotates it at the root, so
+ // changing the tip height never stretches the ear or changes its girth.
+ const path=new T.CatmullRomCurve3([
+  [38,282,-20],[52,236,-64],[61,176,-106],
+  [74,123,-170],[84,94,-249],[91,77,-323],[98,52,-380]
+ ].map(([x,y,z])=>new T.Vector3(x*side,y,z)))
+ // Bend mostly near the root. Integrate rotated segments instead of
+ // scaling the vertical axis, preserving arc length in both extreme poses.
+ const prev=path.getPoint(0),base=prev.clone(),offset=new T.Vector3()
+ for(let i=0;i<=rows;i++){
+  const u=i/rows,f=1-(1-u)**1.45
+  const center=path.getPoint(f),tangent=path.getTangent(f)
+  const tilt=.29*(1-T.MathUtils.smoothstep(f,.14,.57))
+  const dy=center.y-prev.y,dz=center.z-prev.z
+  prev.copy(center)
+  base.x=center.x
+  base.y+=dy*cos(tilt);base.z+=dz*cos(tilt)
+  offset.y-=dz*sin(tilt);offset.z+=dy*sin(tilt)
+  // A narrow attachment widens into a broad lobe, then tapers to a soft point.
+  const root=Math.sqrt(T.MathUtils.smoothstep(f,0,.2))
+  const lobe=T.MathUtils.smoothstep(f,.23,.68)
+  const tip=Math.max(0,(f-.65)/.35)
+  const taper=Math.sqrt(Math.max(0,1-tip*tip))*(1-.58*tip*tip)
+  const width=(28+28*lobe)*root*taper
+  const depth=(17+13*lobe)*root*taper
+  for(let k=0;k<96;k++){
+   const angle=k*Math.PI/48,d=depth*cos(angle)
+   p.setXYZ(i*96+k,base.x+width*sin(angle),base.y+tangent.z*d*cos(tilt),base.z-tangent.y*d*cos(tilt))
+   offsets.push(offset.y+tangent.y*d*sin(tilt),offset.z+tangent.z*d*sin(tilt))
+   weights.push(f)
+  }
+ }
+ g.setAttribute('offsetYZ',new T.Float32BufferAttribute(offsets,2))
+ target.computeVertexNormals()
+ g.setAttribute('flight',p);g.setAttribute('flightNormal',target.attributes.normal)
+ g.setAttribute('along',new T.Float32BufferAttribute(weights,1))
+}
+const bend=`
+ uniform vec4 motion;
+ uniform float bob, sideView, bank, fold;
+ attribute vec3 flight,flightNormal;
+ attribute float along;
+ attribute vec2 offsetYZ;
+ float weight(){return clamp(motion.x*mix(.44,1.,sideView)+.25*motion.w,0.,1.);}
+ mat2 lag(){
+  float t=-motion.z*along*(1.0-.32*along)*mix(.35,.65,sideView);
+  t+=fold*sign(position.x)*smoothstep(0.,.77,along);
+  return mat2(cos(t),-sin(t),sin(t),cos(t));
+ }
+ mat2 pitch(){
+  float a=.29*(1.-smoothstep(.14,.57,along))*bank*sign(position.x);
+  return mat2(cos(a),sin(a),-sin(a),cos(a));
+ }
+ vec3 bentNormal(){
+  vec3 fn=flightNormal; fn.yz=pitch()*fn.yz;
+  vec3 n=normalize(mix(normal,fn,weight()));
+  n.xz=lag()*n.xz;
+  return n;
+ }
+ vec3 bend(){
+  vec3 posed=flight;
+  posed.yz+=offsetYZ*bank*sign(position.x);
+  vec3 v=mix(position,posed,weight());
+  // The root follows the hood; only a delayed, small wave reaches the tips.
+  v.y+=bob*(1.-smoothstep(.05,.88,along));
+  v.y+=along*motion.x*4.*sin(motion.y-3.2*along+sign(position.x)*.55);
+  // Ease into ground contact without flattening the resting V2.2 mesh.
+  float h=max(0.,v.y-1.);
+  v.y=mix(v.y,1.+h+3.*exp(-h/3.),motion.x);
+  v.x+=sign(position.x)*along*motion.x*(1.-sideView)*52.;
+  v.xz=lag()*v.xz;
+  return v;
+ }`
+export function rig(){
+ const pet=createModel(),parts={},motion=new T.Vector4(),bob={value:0},sideView={value:0},bank={value:0},fold={value:0}
+ for(const m of pet.children){
+  parts[m.name]=m
+  if(m.name==='Hood'){
+   // In the turntable the camera moves. Here the head itself rotates.
+   m.material.fragmentShader=m.material.fragmentShader.replaceAll('viewMatrix','headView')
+   m.material.uniforms.headView={value:new T.Matrix4()}
+   m.material.fragmentShader='uniform mat4 headView;\n'+m.material.fragmentShader
+   m.onBeforeRender=(_,scene,camera)=>m.material.uniforms.headView.value.multiplyMatrices(camera.matrixWorldInverse,m.matrixWorld).extractRotation(m.material.uniforms.headView.value)
+  }
+  if(m.name.startsWith('Ear')){
+   flightShape(m.geometry,Number(m.name.slice(3)))
+   for(const mesh of [m,m.children[0]]){
+    mesh.material=mesh.material.clone()
+    mesh.material.uniforms.motion={value:motion}
+    mesh.material.uniforms.bob=bob
+    mesh.material.uniforms.sideView=sideView
+    mesh.material.uniforms.bank=bank
+    mesh.material.uniforms.fold=fold
+    mesh.material.vertexShader=bend+mesh.material.vertexShader.replace('vec4(position','vec4(bend()').replace('normal*2.15','bentNormal()*2.15').replace('normalMatrix*normal','normalMatrix*bentNormal()')
+    mesh.frustumCulled=false
+   }
+  }
+ }
+ const pivot=new T.Vector3()
+ function pose(m,y,z,angle,dy,dz){
+  m.rotation.x=angle
+  pivot.set(0,y,z).applyQuaternion(m.quaternion)
+  m.position.set(0,y+dy,z+dz).sub(pivot)
+ }
+ return {pet,update(f,t){
+  const {phase:p,run:r,air,hug}=f, swing=sin(p)*r
+  const bounce=11*r*Math.abs(sin(p))+1.7*sin(t*2.6)*(1-r)
+  pet.rotation.y=f.yaw
+  sideView.value=T.MathUtils.smoothstep(Math.abs(sin(f.yaw)),0,.88)
+  bank.value=-sin(f.yaw)*T.MathUtils.smoothstep(cos(f.yaw),-.98,-.1)
+  fold.value=(.21*T.MathUtils.clamp(2*cos(f.yaw),-1,1))*sin(2*f.yaw)**2*f.lift
+  bob.value=bounce+7*r
+  motion.set(1-(1-f.lift)**1.55,p,f.lag,air)
+  const lean=.14*r
+  pose(parts.Hood,176,0,lean,bounce,0)
+  parts.Hood.rotation.z=-f.turn*.008
+  pose(parts.Dress,165,0,lean*.65,bounce,0)
+  for(const s of [-1,1]){
+   const foot=parts['Foot'+s],hand=parts['Hand'+s]
+   pose(foot,72,s*12,-s*swing*.92+s*.4*air,14*r*Math.max(0,s*cos(p)),0)
+   pose(hand,136,38,s*swing*.37,bounce+14*hug,63*hug-4*r)
+   hand.position.x=s*(10*hug+5*air-5*r)
+  }
+ }}
+}
