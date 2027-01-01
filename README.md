@@ -2,9 +2,13 @@
 
 让《人形电脑天使心》中的 Atashi 追着你的鼠标跑。移动鼠标引导五角星，停下让她抱住星星，轻点画面让她跳起来。
 
-**[在线试玩 V2.3](https://anime2real.github.io/Chobits-Atashi-Cursor/)** · [二维绘本版](https://anime2real.github.io/Chobits-Atashi-Cursor/v1/) · [所有版本](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
+**[在线试玩 V2.4](https://anime2real.github.io/Chobits-Atashi-Cursor/)** · [二维绘本版](https://anime2real.github.io/Chobits-Atashi-Cursor/v1/) · [所有版本](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
 
-点击「互动演示」，约 13 秒就能看完四种新互动。选择「自由追星」后，可以自己试试。
+点击右上角的「月夜」，就能在星光下追着星星跑。音效默认关闭，点击「音效关」即可开启。跳跃、抱星、轻抚、眩晕和抛星都有声音，落地保持安静。
+
+![Atashi 在晨曦和月夜中追逐星光](media/glow.gif)
+
+点击「互动演示」，约 13 秒就能看完四种互动。选择「自由追星」后，可以自己试试。
 
 | 鼠标操作 | Atashi 的反应 |
 | --- | --- |
@@ -23,7 +27,7 @@
 
 | 版本 | 体验 | 离线下载 |
 | --- | --- | --- |
-| V2.3 · Three.js | 360° 转身、柔性双耳、手势互动和抱星入睡，需要 WebGL 2 | [Atashi-v2.3.0.html](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v2.3.0/Atashi-v2.3.0.html) |
+| V2.4 · Three.js | 晨曦与月夜、星光拖尾、手势互动和可选音效，需要 WebGL 2 | [Atashi-v2.4.0.html](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v2.4.0/Atashi-v2.4.0.html) |
 | V1 · Canvas 2D | 绘本风格、姿态预览、晨光与夜色 | [Atashi-v1.0.0.html](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v1.0.0/Atashi-v1.0.0.html) |
 
 下载任一 HTML 文件，用浏览器打开即可离线游玩。角色在网页内跟随鼠标。V2 打开时自动演示，移动鼠标即可接管。也可以通过底部按钮切换模式、调整角色大小。
