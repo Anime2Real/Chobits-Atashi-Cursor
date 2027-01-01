@@ -45,6 +45,8 @@ const css = `
 #track{margin:14px 0;font-size:13px;overflow-wrap:anywhere}
 #song:not([hidden]){display:block;width:100%;height:42px;margin-bottom:12px}
 #player #choose{background:#793959;color:#fff}
+#player #builtin{margin-left:6px;background:#f4e6ef}
+.credit{margin-top:12px;font-size:11px}.credit a{color:#855573;text-underline-offset:3px}
 .downloads{position:fixed;z-index:3;font-size:12px;left:4%;top:calc(5% + 86px)}
 .caption{display:flex;align-items:center;gap:9px;margin-bottom:9px;font-size:14px}
 .caption span{border:1px solid currentColor;border-radius:20px;font-size:11px;padding:1px 7px}

@@ -1,18 +1,37 @@
 <button id="music" popovertarget="player">♫ 背景乐</button>
 <div id="player" popover>
-  <strong>本地背景乐</strong><button popovertarget="player" popovertargetaction="hide" aria-label="关闭播放器">×</button>
-  <div id="track" role="status">选择音频后循环播放，文件不会上传。</div>
-  <audio id="song" loop controls hidden></audio>
+  <strong>背景乐</strong><button popovertarget="player" popovertargetaction="hide" aria-label="关闭播放器">×</button>
+  <div id="track" role="status">Raison d'être · 田中理恵</div>
+  <audio id="song" loop controls preload="metadata" src="./audio/raison-detre.m4a"></audio>
   <input type="file" id="audioFile" accept="audio/*" hidden>
   <button id="choose">选择本地音频</button>
+  <button id="builtin">默认曲目</button>
+  <div class="credit"><a href="https://www.bilibili.com/video/BV1vi421i72p" target="_blank" rel="noopener">Chobits ED1「Raison d'être」 · BV1vi421i72p ↗</a></div>
 </div>
 <script>
 (()=>{
  const copy=(node,key)=>window.atashiCopy(node,key)
  const get=id=>document.getElementById(id)
  const song=get('song'),file=get('audioFile'),track=get('track'),music=get('music')
+ const defaultSrc=song.getAttribute('src')
+ const defaultKey="Raison d'être · 田中理恵"
  let url
+ const play=()=>song.play().catch(e=>{
+  if(e.name==='NotAllowedError')copy(track,'请点击播放按钮')
+ })
+ get('music').addEventListener('click',()=>{
+  if(song.paused)play()
+  else song.pause()
+ })
  get('choose').onclick=()=>file.click()
+ get('builtin').onclick=()=>{
+  song.pause()
+  if(url){URL.revokeObjectURL(url);url=null}
+  song.src=defaultSrc
+  song.hidden=false
+  copy(track,defaultKey)
+  play()
+ }
  file.onchange=async()=>{
   const item=file.files[0]
   if(!item)return
@@ -25,15 +44,12 @@
   delete track.dataset.copy
   track.textContent=item.name
   copy(get('choose'),'更换音频')
-  try{await song.play()}catch(e){
-   if(e.name==='NotAllowedError')copy(track,'请点击播放按钮')
-  }
+  play()
  }
  song.onplaying=()=>copy(music,'♫ 播放中')
  song.onpause=()=>copy(music,'♫ 背景乐')
  song.onerror=()=>{
   copy(track,'无法播放此文件，请更换音频。')
-  song.hidden=true
   copy(music,'♫ 背景乐')
  }
 })()
