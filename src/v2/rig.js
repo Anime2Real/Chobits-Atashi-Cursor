@@ -10,7 +10,7 @@ const {sin,cos}=Math
 function flightShape(g,side){
  const count=g.attributes.position.count,rows=count/96-1
  const target=g.clone(),p=target.attributes.position
- const weights=[],offsets=[]
+ const weights=[],offsets=[],rimDepth=[]
  // Mirror a single neutral path. The pose rotates it at the root, so
  // changing the tip height never stretches the ear or changes its girth.
  const path=new T.CatmullRomCurve3([
@@ -36,13 +36,17 @@ function flightShape(g,side){
   const taper=Math.sqrt(Math.max(0,1-tip*tip))*(1-.58*tip*tip)
   const width=(28+28*lobe)*root*taper
   const depth=(17+13*lobe)*root*taper
+  const radius=(g.attributes.position.getZ(i*96)-g.attributes.position.getZ(i*96+48))*.5
   for(let k=0;k<96;k++){
    const angle=k*Math.PI/48,d=depth*cos(angle)
    p.setXYZ(i*96+k,base.x+width*sin(angle),base.y+tangent.z*d*cos(tilt),base.z-tangent.y*d*cos(tilt))
    offsets.push(offset.y+tangent.y*d*sin(tilt),offset.z+tangent.z*d*sin(tilt))
+   // Depth across each ring, independent of the left/right tip stagger.
+   rimDepth.push(cos(angle),radius*cos(angle)/65)
    weights.push(f)
   }
  }
+ g.setAttribute('rimDepth',new T.Float32BufferAttribute(rimDepth,2))
  g.setAttribute('offsetYZ',new T.Float32BufferAttribute(offsets,2))
  target.computeVertexNormals()
  g.setAttribute('flight',p);g.setAttribute('flightNormal',target.attributes.normal)
@@ -55,6 +59,7 @@ const bend=`
  uniform float bob, sideView, bank, fold;
  attribute vec3 flight,flightNormal;
  attribute float along,joint;
+ attribute vec2 rimDepth;
  uniform vec3 shifts[${links+1}];
  // Interpolate displacement rather than rebuilding the resting cross sections.
  vec3 flex(){
@@ -78,6 +83,12 @@ const bend=`
   float a=curl*sign(position.x)*smoothstep(.6,.98,along);
   return mat2(cos(a),sin(a),-sin(a),cos(a));
  }
+ // Fade the buried seam, preserving the outer contour where the ear
+ // emerges from behind the hood.
+ float earInk(){
+  float outside=smoothstep(62.,85.,-position.z)*(1.-weight());
+  return 2.15*(1.-.8*profile*(1.-outside)*(1.-smoothstep(.13,.36,along)));
+ }
  vec3 bentNormal(){
   vec3 fn=flightNormal; fn.yz=pitch()*fn.yz;
   vec3 n=normalize(mix(normal,fn,weight()));
@@ -87,6 +98,9 @@ const bend=`
  }
  vec3 bend(){
   vec3 posed=flight;
+  // Retain volume at the very end of a trailing ear.
+  posed.y-=profile*rimDepth.x*8.*smoothstep(.65,.9,along)*
+   sqrt(max(0.,1.-pow(along,10.)));
   posed.yz+=offsetYZ*bank*sign(position.x);
   vec3 v=mix(position,posed,weight());
   // The root follows the hood; only a delayed, small wave reaches the tips.
@@ -95,6 +109,10 @@ const bend=`
   float rim=(abs(v.x)-112.)/58.;
   v.y+=curl*40.*rim*rim*smoothstep(.76,.98,along);
   v.xy=center+tipRoll()*(v.xy-center);
+  // Lift both lips of the resting lobe, keeping the contact patch low.
+  float edge=(1.-smoothstep(4.,46.,position.y))*(1.-weight())*profile;
+  v.y+=edge*rimDepth.y*rimDepth.y*(8.+35.*curl);
+  v.z-=edge*rimDepth.y*6.*(1.-smoothstep(3.,23.,position.y));
   v+=flex();
   v.z-=sign(position.x)*19.*profile*(1.-weight())*pow(clamp(1.-position.y/306.,0.,1.),1.35);
   // Ease into ground contact without flattening the resting V2.2 mesh.
@@ -150,6 +168,21 @@ export function rig(){
    m.material.fragmentShader='uniform mat4 headView;\n'+m.material.fragmentShader
    m.onBeforeRender=(_,scene,camera)=>m.material.uniforms.headView.value.multiplyMatrices(camera.matrixWorldInverse,m.matrixWorld).extractRotation(m.material.uniforms.headView.value)
   }
+  if(m.name.startsWith('Hand')){
+   for(const mesh of [m,m.children[0]]){
+    mesh.material=mesh.material.clone()
+    mesh.material.uniforms.profile=profile
+    mesh.material.vertexShader=`
+     uniform float profile;
+     vec3 mitten(vec3 p){
+      float u=clamp((136.-p.y)/45.,0.,1.);
+      float axis=38.+23.*u;
+      float roundness=1.22-.58*smoothstep(.16,.84,1.-u);
+      p.z+=profile*((p.z-axis)*(roundness-1.)-9.*u);
+      return p;
+     }`+mesh.material.vertexShader.replace('vec4(position','vec4(mitten(position)')
+   }
+  }
   if(m.name.startsWith('Ear')){
    flightShape(m.geometry,Number(m.name.slice(3)))
    const chain=new EarChain(m.geometry,Number(m.name.slice(3)))
@@ -158,13 +191,20 @@ export function rig(){
     mesh.material=mesh.material.clone()
     mesh.material.uniforms.profile=profile
     mesh.material.uniforms.curl=chain.curl
+    if(mesh===m){
+     mesh.material.fragmentShader=mesh.material.fragmentShader.replace(
+      'gl_FragColor=vec4(col,1.);',
+      'col=mix(col,hoodTint,profile*smoothstep(184.,273.,p.y)); gl_FragColor=vec4(col,1.);')
+     mesh.material.fragmentShader='uniform vec3 hoodTint;\n'+mesh.material.fragmentShader
+     mesh.material.uniforms.hoodTint={value:parts.Hood.material.uniforms.base.value}
+    }
     mesh.material.uniforms.shifts={value:chain.shifts}
     mesh.material.uniforms.motion={value:motion}
     mesh.material.uniforms.bob=bob
     mesh.material.uniforms.sideView=sideView
     mesh.material.uniforms.bank=bank
     mesh.material.uniforms.fold=fold
-    mesh.material.vertexShader=bend+mesh.material.vertexShader.replace('vec4(position','vec4(bend()').replace('normal*2.15','bentNormal()*2.15').replace('normalMatrix*normal','normalMatrix*bentNormal()')
+    mesh.material.vertexShader=bend+mesh.material.vertexShader.replace('vec4(position','vec4(bend()').replace('normal*2.15','bentNormal()*earInk()').replace('normalMatrix*normal','normalMatrix*bentNormal()')
     mesh.frustumCulled=false
    }
   }
@@ -221,16 +261,18 @@ export function rig(){
    const pitch=-Math.atan2(reach,62)-1.26*foldLeg-.24*kick
    // Rotate around the sole and cancel the static stagger during the stride.
    pose(foot,1,6+s*12,pitch,step.lift*drive+step.turnLift+air*(9+s*5)+soleOffset(foot.geometry,pitch,6+s*12),reach-s*12*(drive+air)+142*extend-s*12*foldLeg)
+   // Keep only eight units of depth stagger in a standing profile.
+   foot.position.z-=s*8*profile.value*(1-drive-air)*(1-foldLeg)
    foot.parent.scale.y=1-.36*foldLeg*(1-reveal)
    foot.position.x=s*22*sit
    foot.position.y+=9*kick
    const stretch=fx.reach*(.85+.15*s*sin(t*10))
-   pose(hand,136,38,s*swing*.4-.36*air-.68*stretch,rise+14*hug+9*air+play*(6+5*s)*sin(rock),(63+28*extend)*hug-4*drive-8*air)
+   pose(hand,136,38,s*swing*(.4+.21*profile.value)-.36*air-.68*stretch,rise+14*hug+9*air+play*(6+5*s)*sin(rock),(63+28*extend)*hug-4*drive-8*air)
    hand.position.y+=15*stretch+18*fx.toss+57*s*sway+8*fx.pet
-   hand.position.z-=28*profile.value*(1-hug)
+   hand.position.z-=23*profile.value*(1-hug)
    hand.position.z+=12*fx.pet+12*fx.dizzy
    hand.position.z+=18*stretch
-   hand.position.x=s*(10*hug-3*air-4*drive+34*profile.value*(1-hug))
+   hand.position.x=s*(10*hug-3*air-4*drive+(34+10*drive)*profile.value*(1-hug))
   }
  }}
 }
