@@ -8,6 +8,7 @@
 </div>
 <script>
 (()=>{
+ const copy=(node,key)=>window.atashiCopy(node,key)
  const get=id=>document.getElementById(id)
  const song=get('song'),file=get('audioFile'),track=get('track'),music=get('music')
  let url
@@ -21,18 +22,19 @@
   url=URL.createObjectURL(item)
   song.src=url
   song.hidden=false
+  delete track.dataset.copy
   track.textContent=item.name
-  get('choose').textContent='更换音频'
+  copy(get('choose'),'更换音频')
   try{await song.play()}catch(e){
-   if(e.name==='NotAllowedError')track.textContent='请点击播放按钮'
+   if(e.name==='NotAllowedError')copy(track,'请点击播放按钮')
   }
  }
- song.onplaying=()=>music.textContent='♫ 播放中'
- song.onpause=()=>music.textContent='♫ 背景乐'
+ song.onplaying=()=>copy(music,'♫ 播放中')
+ song.onpause=()=>copy(music,'♫ 背景乐')
  song.onerror=()=>{
-  track.textContent='无法播放此文件，请更换音频。'
+  copy(track,'无法播放此文件，请更换音频。')
   song.hidden=true
-  music.textContent='♫ 背景乐'
+  copy(music,'♫ 背景乐')
  }
 })()
 </script>

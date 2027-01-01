@@ -1,3 +1,4 @@
+import {setCaption} from './caption.mjs'
 import {appearanceControls} from './appearance.mjs'
 import {localStage,trailTile} from '../../desktop/viewport.mjs'
 import {connect,desktopFPS} from '../../desktop/bridge.mjs'
@@ -64,7 +65,7 @@ $('night').onclick=()=>{
  night=!night
  document.body.classList.toggle('night',night)
  $('night').setAttribute('aria-pressed',night)
- $('night').textContent=night?'回到晨曦':'月夜'
+ setCaption($('night'),night?'回到晨曦':'月夜')
  background()
 }
 function background(){
@@ -126,7 +127,7 @@ function mode(value,preview=false,interactive=false){
  strokes.reset()
  pet.fx.kind=''
  demoTime=0
- hint.textContent=preview?'抱星 · 坐下 · 入睡 · 苏醒':value?'移动鼠标追星 · 停下抱星 · 轻点跳跃':tips
+ setCaption(hint,preview?'抱星 · 坐下 · 入睡 · 苏醒':value?'移动鼠标追星 · 停下抱星 · 轻点跳跃':tips)
  $('rest').setAttribute('aria-pressed',preview)
  $('interact').setAttribute('aria-pressed',show)
  auto=value;canvas.style.cursor=auto||show||preview?'default':'none'
@@ -226,7 +227,7 @@ function frame(now){
   target.idle+=dt
   sample(input.x,input.y,demoTime)
   if(before<11.45&&demoTime>=11.45)pet.fx.start('toss')
-  hint.textContent=demoTime<4?'轻轻左右抚摸':demoTime<8.1?'快速摇晃 · 晕乎乎坐下':demoTime<10.2?'按住拖动 · 伸手够星星':'滚动滚轮 · 抛起星星'
+  setCaption(hint,demoTime<4?'轻轻左右抚摸':demoTime<8.1?'快速摇晃 · 晕乎乎坐下':demoTime<10.2?'按住拖动 · 伸手够星星':'滚动滚轮 · 抛起星星')
  }else if(target.preview){
   demoTime=(demoTime+dt)%12
   const u=clamp((demoTime-9.7)/2.3,0,1)

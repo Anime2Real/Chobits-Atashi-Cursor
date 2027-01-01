@@ -1,3 +1,4 @@
+import {localize} from './page-language.mjs'
 import './build-v1.mjs'
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -80,4 +81,4 @@ const page=html
   .replace('</button></section><p id="hint">',()=>'</button>'+player+'</section><p id="hint">')
   .replace('<small>V2.4', '<small>Web V2.4')
   .replace('<footer>',nav+'<footer>')
-writeFileSync('docs/index.html',page)
+writeFileSync('docs/index.html',localize(page))

@@ -1,3 +1,4 @@
+const setCaption=(node,key)=>window.atashiCopy?window.atashiCopy(node,key):node.textContent=key
 const $=s=>document.querySelector(s),canvas=$('#pet'),sky=$('#scene'),size=$('input')
 let w,h,dpr,x=innerWidth/2,y=innerHeight/2,tx=x,ty=y,mode=0,night=false
 let tracking=false,speed=0,phase=0,facing=1,jump=1,last=performance.now(),caught=false
@@ -10,7 +11,7 @@ function select(i){
  settle=still=1;hold=0;mode=i;tracking=caught=false;canvas.style.cursor='';jump=1;speed=0
  trailX=0;anchorX=x=tx=w/2;y=ty=h*.475
  document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
- $('#hint').textContent=i?'轻点画面，回到追星模式':'移动星星带她跑　·　停下接星　·　轻点跳跃'
+ setCaption($('#hint'),i?'轻点画面，回到追星模式':'移动星星带她跑　·　停下接星　·　轻点跳跃')
 }
 function background(){
  const c=sky.getContext('2d')
@@ -44,7 +45,7 @@ function resize(){
  background();select(mode)
 }
 names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>select(i);$('nav').append(b)})
-$('#theme').onclick=e=>{night=!night;e.currentTarget.textContent=night?'☀　晨光':'☾　夜色';background()}
+$('#theme').onclick=e=>{night=!night;setCaption(e.currentTarget,night?'☀　晨光':'☾　夜色');background()}
 onresize=resize;resize()
 function aim(e){
  if(mode)return

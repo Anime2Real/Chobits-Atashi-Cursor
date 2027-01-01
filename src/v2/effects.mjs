@@ -1,3 +1,4 @@
+import {setCaption} from './caption.mjs'
 import {renderCue} from './foley.mjs'
 // Emit only on state transitions, even when a pose lasts several seconds.
 export class Cues {
@@ -45,11 +46,11 @@ export function soundSwitch(button){
    enabled=!enabled
    master.gain.setTargetAtTime(+enabled,ctx.currentTime,.008)
    button.setAttribute('aria-pressed',enabled)
-   button.textContent=enabled?'音效开':'音效关'
+   setCaption(button,enabled?'音效开':'音效关')
    if(enabled)play('catch')
   }catch{
    button.disabled=true
-   button.textContent='音效不可用'
+   setCaption(button,'音效不可用')
   }
  }
  return play
