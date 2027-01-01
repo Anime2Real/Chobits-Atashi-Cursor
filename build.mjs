@@ -19,7 +19,7 @@ const nav = `<nav aria-label="版本">
   <a href="./v1/">二维版</a>
   <a href="https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases">下载</a>
 </nav>`
-const css = `nav{position:fixed;z-index:3;top:4%;right:4%;display:flex;gap:6px}
+const css = `nav{position:fixed;z-index:3;top:calc(5% + 48px);right:4%;display:flex;gap:6px}
 nav a{color:inherit;text-decoration:none;background:#fff9;padding:8px 12px;border-radius:22px}
 nav a:hover{background:#fffcf8}`
 writeFileSync('docs/index.html',html.replace('</style>',css+'</style>').replace('<footer>',nav+'<footer>'))

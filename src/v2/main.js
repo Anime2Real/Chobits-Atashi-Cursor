@@ -1,3 +1,4 @@
+import {Cues,soundSwitch,stardust} from './effects.mjs'
 import {Gestures,demo} from './gestures.mjs'
 import * as T from 'three'
 import {Follower,clamp} from './motion.mjs'
@@ -51,9 +52,29 @@ for(let i=0;i<3;i++){
 }
 const target={x:0,y:0,idle:0}
 let w,h,dpr,pet,last=performance.now(),clock=0,auto=true,intro=true
+const dust=$('dust'),trail=stardust(dust),playSound=soundSwitch($('sound')),cues=new Cues()
+let night=false
+$('night').onclick=()=>{
+ night=!night
+ document.body.classList.toggle('night',night)
+ $('night').setAttribute('aria-pressed',night)
+ $('night').textContent=night?'回到晨曦':'月夜'
+ background()
+}
 function background(){
  const c=sky.getContext('2d')
  c.setTransform(dpr,0,0,dpr,0,0)
+ c.clearRect(0,0,w,h)
+ if(night){
+  const x=w*.24,y=h*.24,r=Math.min(w,h)*.064
+  c.save()
+  c.fillStyle='#fff0b9';c.shadowBlur=27*dpr;c.shadowColor='#ffe6a6'
+  c.translate(x,y);c.rotate(.56)
+  c.beginPath();c.arc(0,0,r,PI/2,1.5*PI)
+  c.bezierCurveTo(-.65*r,-.67*r,-.65*r,.67*r,0,r)
+  c.fill()
+  c.restore()
+ }
  let seed=73
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  for(let i=0;i<w/6;i++){
@@ -64,10 +85,10 @@ function background(){
  }
  for(let layer=0;layer<2;layer++)for(let x=-6;x<w;){
   const width=27+rand()*55,y=h*(.85+.084*layer-.12*rand()-.18*Math.pow(Math.abs(x/w-.5)*2,3))
-  c.fillStyle=layer?'#cb9bb455':'#bca0bd47';c.fillRect(x,y,width,h-y)
+  c.fillStyle=night?(layer?'#25274d':'#514573'):(layer?'#cb9bb455':'#bca0bd47');c.fillRect(x,y,width,h-y)
   if(rand()<.5){c.beginPath();c.moveTo(x,y);c.lineTo(x+width/2,y-width*.43);c.lineTo(x+width,y);c.fill()}
   else c.fillRect(x+width*.7,y-15,5,16)
-  c.fillStyle='#fff3caad'
+  c.fillStyle=night?'#ffdb98db':'#fff3caad'
   for(let j=y+13;j<h;j+=17)for(let i=x+7;i<x+width-6;i+=12)if(rand()>.64)c.fillRect(i,j,5,8)
   x+=width+rand()*4
  }
@@ -75,6 +96,7 @@ function background(){
 function resize(){
  w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio,2)
  renderer.setPixelRatio(dpr);renderer.setSize(w,h)
+ dust.width=w*dpr;dust.height=h*dpr;dust.style.width=w+'px';dust.style.height=h+'px'
  sky.width=w*dpr;sky.height=h*dpr;background()
  Object.assign(camera,{left:-w/2,right:w/2,top:h/2,bottom:-h/2})
  camera.updateProjectionMatrix()
@@ -206,6 +228,12 @@ function frame(now){
   spark.scale.setScalar(k*(39+7*sin(a))*fx.dizzy)
   spark.material.rotation=-a
  }
+ let burst=false
+ cues.update(pet,kind=>{
+  playSound(kind)
+  burst ||= kind==='catch'||kind==='toss'
+ })
+ trail(dt,star.position.x+w/2,h/2-star.position.y,k,burst,night)
  renderer.render(scene,camera)
  requestAnimationFrame(frame)
 }

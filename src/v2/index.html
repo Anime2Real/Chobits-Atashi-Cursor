@@ -13,9 +13,17 @@ p{font-size:12px;letter-spacing:1px;margin:0 0 12px;text-shadow:0 0 5px #fff}
 
 @media(max-height:560px){footer p{margin-bottom:6px}footer{bottom:2%}header{top:2%}h1{font-size:30px}}
 @media(max-width:360px){section{flex-wrap:wrap;justify-content:center;width:90%;border-radius:20px}label{border:0}input{width:38vw}}
+body.night{background:linear-gradient(#151b46,#474482 51%,#ab78a1 84%,#f7b899)}
+.night header,.night #hint{color:#fff6de;text-shadow:0 1px 5px #151531}
+#dust{pointer-events:none}
+aside{position:fixed;right:4%;top:5%;z-index:3;background:#fffcf8ed;border-radius:22px;padding:4px;box-shadow:0 3px 18px #52254418}
+aside button{font-size:13px;padding:8px 13px}
+@media(max-width:640px),(max-height:560px){aside{top:2%}aside button{font-size:12px;padding:7px 9px}}
+@media(max-width:360px){small{letter-spacing:1px}}
 </style>
-<canvas id="scene"></canvas><header><h1>Atashi</h1><small>V2.3　·　</small><small>✦　星を追いかけて</small></header>
-<canvas id="stage"></canvas>
+<canvas id="scene"></canvas><header><h1>Atashi</h1><small>V2.4　·　</small><small>✦　星を追いかけて</small></header>
+<aside><button id="night" aria-pressed="false">月夜</button><button id="sound" aria-pressed="false">音效关</button></aside>
+<canvas id="dust"></canvas><canvas id="stage"></canvas>
 <footer><p id="hint">移动鼠标追星　·　停下抱星入睡　·　轻点跳跃</p>
 <section><button id="free">自由追星</button><button id="orbit">环绕演示</button><button id="rest">待机演示</button><button id="interact">互动演示</button><label>大小<input id="size" type="range" min="90" max="360" value="220"></label></section></footer>
 <script src="chase/demo.js"></script></html>

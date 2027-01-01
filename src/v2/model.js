@@ -50,6 +50,8 @@ function pigment(color,shade,head){
      col=mix(col,cream,fill(seam+1.5));
      if(seam<0.){
       vec2 eye=vec2((atan(abs(p.x),p.z)-.64-profile*.405)*78.-y*(.05-.18*profile),y);
+      float cheek=length((eye-vec2(1.,-21.))/vec2(18.,9.));
+      col=mix(col,vec3(1.,.37,.39),.52*joy*(1.-smoothstep(.15,1.,cheek)));
       // Close to a tapered curved lid. An upturned arc marks the catch.
       float width=10.6+5.*lids+profile*(-.55+3.*lids);
       float bend=(1.-2.*joy)*lids;
