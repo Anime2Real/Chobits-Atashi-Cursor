@@ -28,6 +28,7 @@ git push origin refs/tags/v3.0.0-rc.3
 - `vX.Y.Z-alpha.N`、`-beta.N` 和 `-rc.N` 发布为 Pre-release，仅提交构建号和应用版本到 Info.plist。稳定版下载清单、README、Pages 和 COS 保持不变。
 - `vX.Y.Z` 发布为 Latest，更新下载页面并验证三个下载链接。每个版本提供 `release.json` 和 `SHA256SUMS`，发布前对照 GitHub 草稿逐个验证 SHA-256。
 - 稳定版镜像使用 Actions 的 `COS_SECRET_ID`、`COS_SECRET_KEY`，目标为 `chobits-1302548221` 桶的 `chobits/updates/cursor/` 前缀，区域为 `ap-shanghai`。仅授予该前缀所需的上传与分片权限。三个文件均通过公网 SHA-256 校验后，工作流在对应 GitHub Release 说明中追加国内下载链接。
+- 在 Mirror Cursor installers 留空标签可以在线验证 COS 权限。测试仅在 Cursor 前缀下上传一个分片，核对 ETag 后中止，不生成公开对象。可用 `node --test scripts/cos/test-upload.mjs` 离线检查分片与失败清理逻辑。
 - 镜像失败时单独运行 Mirror Cursor installers，输入原始稳定版标签。镜像任务不移动 Latest，也不会重复追加链接。
 
 本地验证运行 `npm test`、`python3 -B scripts/test_release.py` 和 `bash scripts/test_publish.sh`。最后一项在临时 Git 仓库中模拟发布。

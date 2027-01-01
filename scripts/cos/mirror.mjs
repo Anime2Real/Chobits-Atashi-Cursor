@@ -1,3 +1,4 @@
+import { upload } from './upload.mjs'
 import COS from 'cos-nodejs-sdk-v5'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -32,12 +33,7 @@ for (const suffix of ['macOS-arm64.zip', 'Windows-x64.zip', 'Ubuntu-amd64.deb'])
   if (process.argv.includes('--check-only')) continue
   for (let attempt = 1; ; attempt++) {
     try {
-      await new Promise((resolve, reject) => cos.sliceUploadFile({
-        Bucket: 'chobits-1302548221', Region: 'ap-shanghai', Key: prefix + name,
-        FilePath: file, ChunkSize: 8388608, AsyncLimit: 8,
-        Headers: {'Cache-Control': 'public, max-age=31536000, immutable',
-          'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment'}
-      }, err => err ? reject(new Error('COS upload: ' + (err.code || err.statusCode))) : resolve()))
+      await upload(cos, name, file)
       break
     } catch (error) {
       if (attempt === 3) throw error
