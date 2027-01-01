@@ -81,7 +81,7 @@ function aim(e){
  target.x=e.clientX;target.y=e.clientY
 }
 canvas.onpointermove=aim
-canvas.onpointerdown=e=>{aim(e);pet.jump=0}
+canvas.onpointerdown=e=>{aim(e);pet.requestJump()}
 // Verlet velocities and distance constraints run at a fixed 120 Hz.
 const tick=1/120
 let pending=tick

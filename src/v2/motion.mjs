@@ -6,13 +6,27 @@ export const wrap=a=>atan2(sin(a),cos(a))
 const damp=(a,b,k,dt)=>a+(b-a)*(1-exp(-k*dt))
 export class Follower {
  constructor(x,y){
-  Object.assign(this,{x,y,yaw:0,turn:0,run:0,phase:0,speed:0,push:0,brake:0,lift:0,wind:0,hug:0,wait:1,air:0,jump:1})
+  Object.assign(this,{x,y,yaw:0,turn:0,run:0,phase:0,speed:0,push:0,brake:0,lift:0,wind:0,hug:0,wait:1,air:0,jump:1,queued:false,crouch:0,pivot:0,support:1,bank:0})
+ }
+ requestJump(){
+  if(this.jump>=.9)this.jump=0
+  else this.queued=true
  }
  step(dt,star,k,w,h){
   const dx=star.x-this.x,dy=star.y-this.y,dist=hypot(dx,dy)
   const moving=star.idle<.38&&!(this.hug>.9&&hypot(dx,dy-48*k)<8*k)
   this.jump+=dt
-  this.air=this.jump<.6?sin(this.jump*PI/.6):0
+  if(this.jump>=.9&&this.queued){
+   this.jump-=.9
+   this.queued=false
+  }
+  const flight=clamp((this.jump-.1)/.56,0,1)
+  this.air=4*flight*(1-flight)
+  // Load the legs before launch, then absorb the landing more quickly
+  // than the body returns to its resting height.
+  const land=this.jump-.66
+  this.crouch=this.jump<.1?10*sin(PI*this.jump/.1)**2:
+   land<0?0:land<.06?14*ease(land/.06):14*(1-ease((land-.06)/.18))
   // Maintain a radial following distance. Changing direction never changes
   // position directly, even when the pointer crosses the character.
   if(moving||dist>k*310)this.wait=0
@@ -33,7 +47,11 @@ export class Follower {
   const rotation=clamp(diff*(1-exp(-16*dt)),-11*dt,11*dt)
   this.yaw=wrap(this.yaw+rotation)
   this.turn=damp(this.turn,rotation/dt,13,dt)
-  const forward=turnHome?1:.14+.86*ease((cos(diff)+.2)/1.2)
+  const pivot=turnHome?0:ease((Math.abs(diff)-.48)/1.1)
+  if(pivot>.5&&this.pivot<.1)this.support=this.phase<PI?1:-1
+  this.pivot=damp(this.pivot,pivot,pivot>this.pivot?30:12,dt)
+  this.bank=damp(this.bank,clamp(this.turn/10,-1,1)*Math.min(1,this.speed/320+.55*pivot),16,dt)
+  const forward=turnHome?1:ease((cos(diff)+.2)/1.2)
   const travel=Math.min(1350*k*dt,Math.max(0,err-gap)*(1-exp(-8*dt))*forward)
   if(err>0){this.x+=travel*ex/err;this.y+=travel*ey/err}
   const velocity=travel/(k*dt)
@@ -50,7 +68,7 @@ export class Follower {
   const response=wind>this.wind?10:this.wait>0?7:1.35
   this.wind=damp(this.wind,wind,response,dt)
   this.lift=damp(this.lift,this.wind,12,dt)
-  const catchable=close===1&&Math.abs(this.yaw)<.16&&this.jump>.6&&hypot(dx,dy-48*k)<10*k
+  const catchable=close===1&&Math.abs(this.yaw)<.16&&this.jump>=.9&&hypot(dx,dy-48*k)<10*k
   this.hug=damp(this.hug,catchable?1:0,catchable?12:30,dt)
  }
 }

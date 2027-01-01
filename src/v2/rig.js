@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {createModel} from './model.js'
 import {EarChain,links} from './ears.mjs'
-import {gait,soleOffset} from './gait.mjs'
+import {gait,soleOffset,Hem} from './gait.mjs'
 const {sin,cos}=Math
 // Bend each ear progressively from its anchored root. Use the same deformation
 // for the front surface and the back-facing outline.
@@ -94,9 +94,22 @@ const bend=`
   return v;
  }`
 export function rig(){
+ const hem=new Hem(),cloth=new T.Vector3()
  const pet=createModel(),parts={},chains=[],motion=new T.Vector2(),bob={value:0},sideView={value:0},bank={value:0},fold={value:0}
  for(const m of pet.children){
   parts[m.name]=m
+  if(m.name==='Dress'){
+   for(const mesh of [m,m.children[0]]){
+    mesh.material=mesh.material.clone()
+    mesh.material.uniforms.hem={value:cloth}
+    mesh.material.vertexShader=`
+     uniform vec3 hem;
+     vec3 drape(vec3 p){
+      float weight=1.-smoothstep(60.,155.,p.y);
+      return p+weight*(hem+vec3(p.x,0.,p.z)*max(0.,hem.y)*.006);
+     }`+mesh.material.vertexShader.replace('vec4(position','vec4(drape(position)')
+   }
+  }
   if(m.name==='Hood'){
    // In the turntable the camera moves. Here the head itself rotates.
    m.material.fragmentShader=m.material.fragmentShader.replaceAll('viewMatrix','headView')
@@ -130,6 +143,7 @@ export function rig(){
  return {pet,chains,update(f,t,dt){
   const {air,hug}=f
   const {feet,drive,lean,bounce,roll,swing}=gait(f)
+  cloth.fromArray(hem.step(f,dt))
   const rise=bounce+1.7*sin(t*2.6)*(1-drive)
   pet.rotation.y=f.yaw
   sideView.value=T.MathUtils.smoothstep(Math.abs(sin(f.yaw)),0,.88)
@@ -147,12 +161,12 @@ export function rig(){
   for(const s of [-1,1]){
    const foot=parts['Foot'+s],hand=parts['Hand'+s]
    const step=feet[s===1?1:0]
-   const reach=step.z*drive
-   const pitch=-Math.atan2(reach,62)+s*.4*air
+   const reach=step.z*drive+s*23*air
+   const pitch=-Math.atan2(reach,62)
    // Rotate around the sole and cancel the static stagger during the stride.
-   pose(foot,1,6+s*12,pitch,step.lift*drive+soleOffset(foot.geometry,pitch,6+s*12),reach-s*12*drive)
-   pose(hand,136,38,s*swing*.4,rise+14*hug,63*hug-4*drive)
-   hand.position.x=s*(10*hug+5*air-4*drive)
+   pose(foot,1,6+s*12,pitch,step.lift*drive+step.turnLift+air*(9+s*5)+soleOffset(foot.geometry,pitch,6+s*12),reach-s*12*(drive+air))
+   pose(hand,136,38,s*swing*.4-.36*air,rise+14*hug+9*air,63*hug-4*drive-8*air)
+   hand.position.x=s*(10*hug-3*air-4*drive)
   }
  }}
 }

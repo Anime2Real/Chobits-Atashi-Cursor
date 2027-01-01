@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {footPose,stride,soleOffset} from './gait.mjs'
+import {footPose,stride,soleOffset,gait,Hem} from './gait.mjs'
 import {rig} from './rig.js'
 import {Follower} from './motion.mjs'
 
@@ -66,4 +66,50 @@ test('short pauses preserve ear carry, closing steps do not relaunch the tips',(
  }
  assert(Math.max(...tipHeights)-Math.min(...tipHeights)<30)
  assert(f.hug>.99&&f.lift<.001)
+})
+
+test('walking has double support, jogging and sprinting gain flight time',()=>{
+ const contacts=[90,450,1200].map(speed=>{
+  let count=0
+  for(let i=0;i<100;i++)for(const side of [-1,1]){
+   if(footPose(i*Math.PI/50,side,speed).contact)count++
+  }
+  return count
+ })
+ assert(contacts[0]>100&&contacts[1]<100&&contacts[2]<contacts[1])
+})
+
+test('a reversal plants one foot, banks and lets the hem settle',()=>{
+ const f=new Follower(400,300),hem=new Hem()
+ const move=(x,idle=0)=>{
+  f.step(dt,{x,y:300,idle},.65,1300,700)
+  hem.step(f,dt)
+ }
+ f.yaw=Math.PI/2
+ for(let i=0;i<30;i++)move(1200)
+ const x=f.x
+ for(let i=0;i<9;i++)move(120)
+ assert(Math.abs(f.x-x)<1&&f.brake>.2&&f.bank<0)
+ const feet=gait(f).feet
+ assert(feet.some(p=>p.turnLift>8)&&feet.some(p=>p.turnLift===0))
+ assert(hem.offset[2]<0)
+ for(let i=0;i<360;i++)move(480,i*dt)
+ assert(Math.hypot(...hem.offset)<.01)
+})
+
+test('multiple taps queue one complete second jump with no midair reset',()=>{
+ const f=new Follower(400,300)
+ f.requestJump()
+ let launches=0
+ for(let i=0;i<360;i++){
+  const before=f.air
+  if(i>=30&&i<=42)f.requestJump()
+  f.step(dt,{x:400,y:348,idle:1},1,800,600)
+  if(f.air>.5&&before<=.5)launches++
+  assert(Math.abs(f.air-before)<.065)
+  if(i===5||i===85)assert(f.crouch>8&&f.air===0)
+  if(i===44)assert(f.air>.99)
+ }
+ assert.equal(launches,2)
+ assert(f.air===0&&f.crouch===0&&f.hug>.99)
 })
