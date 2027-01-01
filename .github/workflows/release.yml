@@ -118,12 +118,59 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, windows-sign]
     environment: windows-signing
-    timeout-minutes: 45
+    timeout-minutes: 220  # Includes up to 175 minutes waiting for the shared host.
     concurrency:
       group: atashi-windows-certum-signing
       cancel-in-progress: false
 
     steps:
+      - name: Wait for shared Windows signing host
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # One Runner.Worker per job. The owner expires on worker exit, including cancellation.
+          $root = Join-Path $env:ProgramData 'SimplySignAuto'
+          $gate = Join-Path $root 'desktop-signing.gate'
+          $state = Join-Path $root 'desktop-signing.json'
+          $parent = (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId
+          $worker = Get-CimInstance Win32_Process -Filter "ProcessId=$parent AND Name='Runner.Worker.exe'"
+          if (!$worker.CreationDate) { throw 'Cannot identify signing job worker' }
+          $job = "$env:GITHUB_REPOSITORY/$env:GITHUB_RUN_ID/$env:GITHUB_RUN_ATTEMPT"
+          $timer = [Diagnostics.Stopwatch]::StartNew()
+          $lastOwner = ''
+          while ($true) {
+            if ($timer.Elapsed.TotalMinutes -ge 175) { throw 'Signing queue timed out' }
+            # Serialize check-and-claim across SYSTEM and Administrator on this host.
+            try {
+              $handle = [IO.File]::Open($gate, 'OpenOrCreate', 'ReadWrite', 'None')
+            } catch [IO.IOException] {
+              if (($_.Exception.HResult -band 65535) -ne 32) { throw }
+              Start-Sleep -Seconds 2
+              continue
+            }
+            try {
+              $active = $false
+              if (Test-Path -LiteralPath $state) {
+                $owner = [IO.File]::ReadAllText($state) | ConvertFrom-Json
+                $process = Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$owner.id) AND Name='Runner.Worker.exe'"
+                $active = $process -and $process.CreationDate.ToUniversalTime().Ticks.ToString() -eq $owner.started
+              }
+              if (!$active) {
+                $record = @{ id=$parent; started=$worker.CreationDate.ToUniversalTime().Ticks.ToString(); job=$job }
+                [IO.File]::WriteAllText("$state.tmp", ($record | ConvertTo-Json -Compress))
+                if (Test-Path -LiteralPath $state) { [IO.File]::Replace("$state.tmp", $state, "$state.bak") }
+                else { [IO.File]::Move("$state.tmp", $state) }
+                Write-Host "Signing slot acquired by $job after $([int]$timer.Elapsed.TotalSeconds)s at $([DateTime]::UtcNow.ToString('o'))"
+                break
+              }
+              if ($lastOwner -ne $owner.job) {
+                $lastOwner = $owner.job
+                Write-Host "Signing slot waiting for $lastOwner"
+              }
+            } finally { $handle.Dispose() }
+            Start-Sleep -Seconds 10
+          }
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}

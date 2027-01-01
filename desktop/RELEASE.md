@@ -48,3 +48,17 @@ git push origin refs/tags/v3.0.0-rc.3
 2. 三包验证通过后，发布任务汇总 SHA-256，创建草稿，逐个比对 GitHub 返回的文件名和摘要。通过后才公开 Release。公开仓库中的中间构建产物可由读者下载，保留一天。
 3. 仅正式版由机器人推送版本清单、说明和静态页面到 main，触发 Pages 构建并检查三个线上链接。请在下一次开发前拉取这个提交。
 4. 构建失败时查看失败步骤并重跑。已有同名草稿时先核实来源和校验值，流程不会覆盖它。已公开的版本不要移动标签或重复发布。如果发布成功但页面更新失败，检查机器人提交和 Pages 构建记录。提交已推送时重跑 Pages 即可。若正式版发布时 main 前进，核实新版本已公开后，从最新 main 运行 `npm ci --ignore-scripts` 和 `python3 scripts/release.py site 已发布的标签`，检查差异并提交生成的页面与版本文件。
+
+## Windows 签名机串行调度
+
+Mascot（含签名冒烟测试）、LiveTalk 和 Cursor 的 Windows 作业共用一台签名机。
+各仓库的 `concurrency` 仅约束本仓库。跨仓库互斥由检出前的
+`Wait for shared Windows signing host` 步骤执行。所有 `windows-sign` Runner
+必须在同一台机器上，并能读写受限目录 `%ProgramData%\SimplySignAuto`。
+
+- 通过独占打开 `desktop-signing.gate` 串行读写 `desktop-signing.json`，用
+  `Runner.Worker.exe` 的 PID 和启动时间识别持有者。锁覆盖检出、构建、签名、上传和清理。
+- 作业退出、取消或机器重启后，下一个作业自动接管。磁盘上的旧记录可以保留，请勿在运行中手工删除。
+- 等待者每 10 秒检查一次，最多等 175 分钟。日志中搜索 `Signing slot` 可查持有者、等待秒数和进入时间。
+  GitHub 会把等待的作业显示为运行中。验证并发时应比较获得锁的时间与上一个作业的结束时间。
+- 增加签名工作流或修改锁协议时，保持三个仓库的首个 Windows 步骤一致。旧提交中的工作流不会自动使用此锁。
