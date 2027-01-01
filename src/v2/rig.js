@@ -51,6 +51,7 @@ function flightShape(g,side){
 }
 const bend=`
  uniform vec2 motion;
+ uniform float seated;
  uniform float bob, sideView, bank, fold;
  attribute vec3 flight,flightNormal;
  attribute float along,joint;
@@ -85,6 +86,7 @@ const bend=`
   // The root follows the hood; only a delayed, small wave reaches the tips.
   v.y+=bob*(1.-smoothstep(.05,.88,along));
   v+=flex();
+  v.x+=sign(position.x)*along*seated*27.;
   // Ease into ground contact without flattening the resting V2.2 mesh.
   float floorY=1.-motion.y*92.;
   float h=max(0.,v.y-floorY);
@@ -94,6 +96,7 @@ const bend=`
   return v;
  }`
 export function rig(){
+ const seated={value:0}
  const hem=new Hem(),cloth=new T.Vector3()
  const pet=createModel(),parts={},chains=[],motion=new T.Vector2(),bob={value:0},sideView={value:0},bank={value:0},fold={value:0}
  for(const m of pet.children){
@@ -101,11 +104,15 @@ export function rig(){
   if(m.name==='Dress'){
    for(const mesh of [m,m.children[0]]){
     mesh.material=mesh.material.clone()
+    mesh.material.uniforms.seated=seated
     mesh.material.uniforms.hem={value:cloth}
     mesh.material.vertexShader=`
      uniform vec3 hem;
+     uniform float seated;
      vec3 drape(vec3 p){
       float weight=1.-smoothstep(60.,155.,p.y);
+      p.xz*=1.+.19*weight*seated;
+      p.y+=seated*weight*(76.-p.y)*.45;
       return p+weight*(hem+vec3(p.x,0.,p.z)*max(0.,hem.y)*.006);
      }`+mesh.material.vertexShader.replace('vec4(position','vec4(drape(position)')
    }
@@ -113,6 +120,8 @@ export function rig(){
   if(m.name==='Hood'){
    // In the turntable the camera moves. Here the head itself rotates.
    m.material.fragmentShader=m.material.fragmentShader.replaceAll('viewMatrix','headView')
+   m.material.uniforms.lids={value:0}
+   m.material.uniforms.joy={value:0}
    m.material.uniforms.headView={value:new T.Matrix4()}
    m.material.fragmentShader='uniform mat4 headView;\n'+m.material.fragmentShader
    m.onBeforeRender=(_,scene,camera)=>m.material.uniforms.headView.value.multiplyMatrices(camera.matrixWorldInverse,m.matrixWorld).extractRotation(m.material.uniforms.headView.value)
@@ -123,6 +132,7 @@ export function rig(){
    chains.push(chain)
    for(const mesh of [m,m.children[0]]){
     mesh.material=mesh.material.clone()
+    mesh.material.uniforms.seated=seated
     mesh.material.uniforms.shifts={value:chain.offset}
     mesh.material.uniforms.motion={value:motion}
     mesh.material.uniforms.bob=bob
@@ -141,10 +151,14 @@ export function rig(){
   m.position.set(0,y+dy,z+dz).sub(pivot)
  }
  return {pet,chains,update(f,t,dt){
-  const {air,hug}=f
+  const {air,hug,rest}=f
+  const {sit,sleep,rock,play}=rest
+  seated.value=sit
+  parts.Hood.material.uniforms.lids.value=rest.lids
+  parts.Hood.material.uniforms.joy.value=rest.smile
   const {feet,drive,lean,bounce,roll,swing}=gait(f)
   cloth.fromArray(hem.step(f,dt))
-  const rise=bounce+1.7*sin(t*2.6)*(1-drive)
+  const rise=bounce+(1.7+sleep)*sin(rest.breath)*(1-drive)-58*sit
   pet.rotation.y=f.yaw
   sideView.value=T.MathUtils.smoothstep(Math.abs(sin(f.yaw)),0,.88)
   bank.value=-sin(f.yaw)*T.MathUtils.smoothstep(cos(f.yaw),-.98,-.1)
@@ -154,18 +168,21 @@ export function rig(){
   motion.set(lift,air)
   const guide={lift,sideView:sideView.value,bank:bank.value,fold:fold.value,bob:bob.value}
   for(const chain of chains)chain.step(dt,f,guide)
-  parts.Hood.rotation.z=roll
-  pose(parts.Hood,176,0,lean,rise,0)
+  parts.Hood.rotation.z=roll+.17*sleep+.065*play*sin(rock*.5)+.045*rest.look
+  pose(parts.Hood,176,0,lean+rest.nod,rise-5*sleep,0)
   parts.Dress.rotation.z=roll*.6
   pose(parts.Dress,165,0,lean*.65,rise,0)
   for(const s of [-1,1]){
    const foot=parts['Foot'+s],hand=parts['Hand'+s]
    const step=feet[s===1?1:0]
    const reach=step.z*drive+s*23*air
-   const pitch=-Math.atan2(reach,62)
+   const kick=play*(.5+.5*s*sin(rock))
+   const pitch=-Math.atan2(reach,62)-1.26*sit-.24*kick
    // Rotate around the sole and cancel the static stagger during the stride.
-   pose(foot,1,6+s*12,pitch,step.lift*drive+step.turnLift+air*(9+s*5)+soleOffset(foot.geometry,pitch,6+s*12),reach-s*12*(drive+air))
-   pose(hand,136,38,s*swing*.4-.36*air,rise+14*hug+9*air,63*hug-4*drive-8*air)
+   pose(foot,1,6+s*12,pitch,step.lift*drive+step.turnLift+air*(9+s*5)+soleOffset(foot.geometry,pitch,6+s*12),reach-s*12*(drive+air)+(114-s*12)*sit)
+   foot.position.x=s*22*sit
+   foot.position.y+=9*kick
+   pose(hand,136,38,s*swing*.4-.36*air,rise+14*hug+9*air+play*(6+5*s)*sin(rock),63*hug-4*drive-8*air)
    hand.position.x=s*(10*hug-3*air-4*drive)
   }
  }}

@@ -35,6 +35,7 @@ function pigment(color,shade,head){
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 p,n;
    uniform vec3 base,shadow;
+   uniform float lids,joy;
    float fill(float d){float a=max(.04,fwidth(d)*.55);return 1.-smoothstep(-a,a,d);}
    void main(){
     float light=dot(normalize(n),normalize(vec3(-.35,.65,.78)));
@@ -48,7 +49,11 @@ function pigment(color,shade,head){
      col=mix(col,cream,fill(seam+1.5));
      if(seam<0.){
       vec2 eye=vec2((atan(abs(p.x),p.z)-.64)*78.-y*.05,y);
-      float oval=length(eye/vec2(10.6,24.5))-1.;
+      // Close to a tapered curved lid. An upturned arc marks the catch.
+      float width=10.6+5.*lids;
+      float bend=(1.-2.*joy)*lids;
+      eye.y+=bend*(5.-6.*pow(min(abs(eye.x)/width,1.),2.));
+      float oval=length(eye/vec2(width,mix(24.5,1.95,lids)))-1.;
       // Place the mouth in projected horizontal coordinates so it follows
       // the cheek silhouette without wrapping around to the rear.
       vec2 heading=normalize(vec2(viewMatrix[0][2],viewMatrix[2][2]));

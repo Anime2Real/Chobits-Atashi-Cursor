@@ -67,21 +67,27 @@ function resize(){
  else{pet.x=clamp(pet.x,0,w);pet.y=clamp(pet.y,0,h)}
 }
 resize();window.addEventListener('resize',resize)
-function mode(value){
+let demoTime=0
+function mode(value,preview=false){
+ target.preview=preview
+ demoTime=0
+ $('rest').setAttribute('aria-pressed',preview)
  auto=value;canvas.style.cursor=auto?'default':'none'
- $('orbit').setAttribute('aria-pressed',auto);$('free').setAttribute('aria-pressed',!auto)
+ $('orbit').setAttribute('aria-pressed',auto);$('free').setAttribute('aria-pressed',!auto&&!preview)
 }
 mode(true)
 $('free').onclick=()=>{intro=false;mode(false)}
 $('orbit').onclick=()=>{intro=false;mode(true)}
+$('rest').onclick=()=>{intro=false;mode(false,true)}
 function aim(e){
+ if(target.preview)return
  if(intro){intro=false;mode(false)}
  if(auto)return
  if(Math.hypot(e.clientX-target.x,e.clientY-target.y)>.5)target.idle=0
  target.x=e.clientX;target.y=e.clientY
 }
 canvas.onpointermove=aim
-canvas.onpointerdown=e=>{aim(e);pet.requestJump()}
+canvas.onpointerdown=e=>{if(target.preview)mode(false);aim(e);pet.requestJump()}
 // Verlet velocities and distance constraints run at a fixed 120 Hz.
 const tick=1/120
 let pending=tick
@@ -91,6 +97,12 @@ function frame(now){
  if(auto){
   const angle=clock*1.22
   target.x=w*(.5+.33*cos(angle));target.y=h*(.42+.26*sin(angle));target.idle=0
+ }else if(target.preview){
+  demoTime=(demoTime+dt)%12
+  const u=clamp((demoTime-9.7)/2.3,0,1)
+  target.x=w*(.5+.31*sin(2*PI*u)*sin(PI*u))
+  target.y=h*.49
+  target.idle=u>0?0:demoTime
  }else target.idle+=dt
  pending+=dt
  while(pending>=tick){
@@ -103,8 +115,11 @@ function frame(now){
  actor.pet.position.set(x,y+k*(-170+pet.air*92),0)
  camera.position.set(0,0,2000);camera.lookAt(0,0,0)
  shadow.position.set(x,y-k*167,-400);shadow.scale.set(k*(310-80*pet.air),k*34,1)
- star.position.set(target.x-w/2,h/2-target.y,k*(380-288*pet.hug))
- star.scale.setScalar(k*129);star.material.rotation=.09*sin(clock*3)*(1-pet.hug)
+ const {sit,breath,sleep,play,rock}=pet.rest
+ const cradle=(1.7+sleep)*sin(breath)-58*sit+6*play*sin(rock)
+ star.position.set(T.MathUtils.lerp(target.x-w/2,x,pet.hug),
+  T.MathUtils.lerp(h/2-target.y,y+k*(cradle-48),pet.hug),k*(380-(288+24*sit)*pet.hug))
+ star.scale.setScalar(k*129*(1-.1*sit));star.material.rotation=.09*sin(clock*3)*(1-pet.hug)+.13*play*sin(rock)
  renderer.render(scene,camera)
  requestAnimationFrame(frame)
 }
