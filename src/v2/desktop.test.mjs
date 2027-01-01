@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {connect} from '../../desktop/bridge.mjs'
+import {connect,desktopFPS} from '../../desktop/bridge.mjs'
 
 test('desktop pointer preserves clicks, drag, edge switching and pause',()=>{
  globalThis.window={}
@@ -154,4 +154,24 @@ test('disabling click jumps keeps the explicit jump command',()=>{
  assert.equal(pet.jumps,0)
  window.atashi.action('jump')
  assert.equal(pet.jumps,1)
+})
+
+test('desktop frame limits follow the settled pose and yield to interaction',()=>{
+ const target={idle:40},pet={jump:1,hug:1,fx:{},rest:{seat:0,sleep:0}}
+ const fps=()=>desktopFPS(pet,target)
+ assert.equal(fps(),30)
+ pet.rest.seat=.5
+ assert.equal(fps(),60)
+ pet.rest.seat=1
+ assert.equal(fps(),20)
+ pet.rest.sleep=1
+ assert.equal(fps(),12)
+ pet.fx.kind='toss'
+ assert.equal(fps(),60)
+ pet.fx.kind=''
+ pet.pendingJump=true
+ assert.equal(fps(),60)
+ pet.pendingJump=false
+ target.idle=0
+ assert.equal(fps(),60)
 })

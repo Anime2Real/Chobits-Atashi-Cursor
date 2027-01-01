@@ -35,10 +35,12 @@ struct Companion {
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
               pid != ProcessInfo.processInfo.processIdentifier,
               let top = NSScreen.screens.first?.frame.maxY,
-              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]] else {return false}
-        for w in windows where w[kCGWindowOwnerPID as String] as? pid_t == pid &&
-                               w[kCGWindowLayer as String] as? Int == 0 {
-            guard let rect = w[kCGWindowBounds as String] as? NSDictionary,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) else {return false}
+        // Avoid bridging every window and all its metadata to Swift dictionaries.
+        for case let w as NSDictionary in windows as NSArray {
+            guard w[kCGWindowOwnerPID] as? pid_t == pid,
+                  w[kCGWindowLayer] as? Int == 0,
+                  let rect = w[kCGWindowBounds] as? NSDictionary,
                   let bounds = CGRect(dictionaryRepresentation:rect) else {continue}
             if covers(bounds,frame,primaryTop:top) {return true}
         }
@@ -112,8 +114,6 @@ extension Desktop {
     @objc func refreshDisplay() {companion.nextCheck=0;previous=nil}
 
     func updateCompanion(_ point:NSPoint, now:Double, crossed:Bool) {
-        if !crossed && point==previous && now<companion.nextCheck && companion.fadeStart==nil &&
-           !trackingMenu && panel.alphaValue==companion.targetAlpha {return}
         let frame=panel.frame
         if crossed || now>=companion.nextCheck {
             companion.nextCheck=now+0.75

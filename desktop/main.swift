@@ -27,8 +27,13 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     var verticalGap = 24
     var height = 132, trail = true, audio = false, hidden = false
     var timer: Timer?
+    var pollingHz = 0.0
     var previous: NSPoint?
     var pressed = false, ready = false, busy = false
+    var suspended = Set<Notification.Name>()
+    var paused: Bool { hidden || companion.suppressed || !suspended.isEmpty }
+    var busySince = 0.0, lastFailure = -Double.infinity
+    var generation = 0
     var failures = 0
     var message = "正在加载…"
 
@@ -61,11 +66,11 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         view.configuration.userContentController.add(self,name:"starCoverage")
         let events=NSWorkspace.shared.notificationCenter
         for note in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification,
-                     NSWorkspace.screensDidSleepNotification] {
-            events.addObserver(self,selector:#selector(resetPointer),name:note,object:nil)
+                     NSWorkspace.screensDidSleepNotification, NSWorkspace.didWakeNotification,
+                     NSWorkspace.sessionDidBecomeActiveNotification, NSWorkspace.screensDidWakeNotification] {
+            events.addObserver(self,selector:#selector(powerChanged(_:)),name:note,object:nil)
         }
-        for note in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification,
-                     NSWorkspace.didWakeNotification] {
+        for note in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
             events.addObserver(self,selector:#selector(refreshDisplay),name:note,object:nil)
         }
         panel.contentView = view
@@ -94,6 +99,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         m.addItem(withTitle:"Atashi   ·   3.0 预览版",action:nil,keyEquivalent:"")
         if !ready { m.addItem(withTitle:message,action:nil,keyEquivalent:"") }
         m.addItem(.separator())
+        if !ready && failures>2 {item("重新加载角色","retry")}
         item(hidden ? "显示 Atashi" : "隐藏 Atashi","toggle")
         if !hidden && ready {
             item("跳一下","jump")
@@ -139,6 +145,12 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         guard let key=sender.representedObject as? String else {return}
         switch key {
         case "quit": NSApp.terminate(nil);return
+        case "retry":
+            failures=0
+            message="正在加载…"
+            menu()
+            view.reload()
+            return
         case "toggle":
             hidden.toggle()
             if hidden { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
@@ -174,7 +186,22 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
 
     func configure() {
         previous=nil
-        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(hidden || companion.suppressed),\(distance),\(verticalGap),\(clickJump))") }
+        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(paused),\(distance),\(verticalGap),\(clickJump))") }
+    }
+    @objc func powerChanged(_ note:Notification) {
+        let wasActive = suspended.isEmpty
+        switch note.name {
+        case NSWorkspace.didWakeNotification: suspended.remove(NSWorkspace.willSleepNotification)
+        case NSWorkspace.screensDidWakeNotification: suspended.remove(NSWorkspace.screensDidSleepNotification)
+        case NSWorkspace.sessionDidBecomeActiveNotification: suspended.remove(NSWorkspace.sessionDidResignActiveNotification)
+        default: suspended.insert(note.name)
+        }
+        guard wasActive != suspended.isEmpty else {return}
+        generation+=1
+        busy=false
+        refreshDisplay()
+        configure()
+        updateTimer()
     }
     @objc func resetPointer() {
         movedAt = -Double.infinity
@@ -198,55 +225,118 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         let now=ProcessInfo.processInfo.systemUptime
         // Expire on a stalled web process, and restore at rest even at zero offset.
         let live = now-coveredAt < 0.32 && now-movedAt < 1.6
-        pointer.replace(!testing && !pressed && live && ready && replaceCursor && !hidden && !trackingMenu
-            && !companion.suppressed && !companion.dimmed && panel.alphaValue>=0.45
+        pointer.replace(!testing && !pressed && live && ready && replaceCursor && !paused && !trackingMenu
+            && !companion.dimmed && panel.alphaValue>=0.45
             && panel.isVisible && panel.occlusionState.contains(.visible)
             && panel.screen?.visibleFrame.contains(NSEvent.mouseLocation)==true)
     }
     func updateTimer() {
         resetPointer()
         timer?.invalidate()
-        guard ready && !hidden && !testing else {return}
-        let t=Timer(timeInterval:1/60,repeats:true){ [weak self] _ in self?.poll() }
-        t.tolerance=0.002
+        timer=nil
+        pollingHz=0
+        guard ready && !hidden && suspended.isEmpty && !testing else {return}
+        schedulePoll(60)
+    }
+    func schedulePoll(_ hz:Double) {
+        if pollingHz == hz {return}
+        pollingHz=hz
+        timer?.invalidate()
+        let t=Timer(timeInterval:1/hz,repeats:true){ [weak self] _ in self?.poll() }
+        t.tolerance=0.1/hz
         RunLoop.main.add(t,forMode:.common)
         timer=t
     }
     func poll() {
-        defer { updateCursor() }
-        guard !busy && !hidden && ready else {return}
+        guard !hidden && suspended.isEmpty && ready else {return}
+        let now=ProcessInfo.processInfo.systemUptime
+        if busy {
+            updateCursor()
+            if now-busySince>3 {recoverRenderer()}
+            return
+        }
         let point=NSEvent.mouseLocation
-        if let previous,point != previous {movedAt=ProcessInfo.processInfo.systemUptime}
         let down = !trackingMenu && NSEvent.pressedMouseButtons & 1 != 0
+        if let previous,point != previous {movedAt=now}
+        let still=point==previous && down==pressed
+        schedulePoll(companion.suppressed ? 5 : (still && now-movedAt>3 && companion.fadeStart==nil ? 30 : 60))
+        if still && now<companion.nextCheck && companion.fadeStart==nil &&
+            panel.alphaValue==companion.targetAlpha && !trackingMenu {
+            if pointer.ownsHide {updateCursor()}
+            return
+        }
+        defer {updateCursor()}
         let frame=previous != nil && panel.frame.contains(point) ? panel.frame : screen().frame
         let changed=panel.frame != frame
         if changed {panel.alphaValue=0;panel.setFrame(frame,display:true)}
-        updateCompanion(point,now:ProcessInfo.processInfo.systemUptime,crossed:changed)
+        updateCompanion(point,now:now,crossed:changed)
         if companion.suppressed {previous=point;return}
         if point==previous && down==pressed && !changed {return}
         previous=point
         pressed=down
         busy=true
+        busySince=now
+        let token=generation
         view.evaluateJavaScript("window.atashi.move(\(point.x-frame.minX),\(frame.maxY-point.y),\(down),\(changed))"){
-            [weak self] _,_ in self?.busy=false
+            [weak self] _,error in
+            guard let self, token==self.generation else {return}
+            self.busy=false
+            if error != nil {self.recoverRenderer()}
         }
     }
     func applicationDidChangeScreenParameters(_ notification:Notification) { refreshDisplay() }
     func webViewWebContentProcessDidTerminate(_ webView:WKWebView) {
+        recoverRenderer()
+    }
+    func recoverRenderer() {
+        generation+=1
         ready=false
         busy=false
-        failures+=1
+        let now=ProcessInfo.processInfo.systemUptime
+        failures = now-lastFailure>60 ? 1 : failures+1
+        lastFailure=now
         updateTimer()
-        if failures<=2 { webView.reload() } else { message="渲染中断，请重新打开";menu() }
+        message=failures<=2 ? "正在恢复角色…" : "渲染已暂停"
+        menu()
+        if failures<=2 {view.reload()}
     }
     func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!) {
         view.evaluateJavaScript("typeof window.atashi === 'object'"){ [self] result,error in
             ready = result as? Bool == true
-            if !ready {message="无法加载 3D 角色"}
+            guard ready else {recoverRenderer();return}
             menu()
             configure()
             updateTimer()
-            if testing {check()}
+            if testing {
+                if failures==0 {recoverRenderer();return}
+                guard failures==1 else {exit(19)}
+                print("Recovery check passed")
+                check()
+            }
+        }
+    }
+    func checkPause() {
+        powerChanged(Notification(name:NSWorkspace.willSleepNotification))
+        powerChanged(Notification(name:NSWorkspace.screensDidSleepNotification))
+        powerChanged(Notification(name:NSWorkspace.didWakeNotification))
+        guard paused && timer==nil && !pointer.ownsHide else {exit(20)}
+        view.evaluateJavaScript("atashi.inspect().frames"){ [self] result,_ in
+            guard let before=result as? Int else {exit(21)}
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.25){ [self] in
+                view.evaluateJavaScript("atashi.inspect().frames"){ [self] result,_ in
+                    guard result as? Int == before else {exit(22)}
+                    powerChanged(Notification(name:NSWorkspace.screensDidWakeNotification))
+                    guard !paused else {exit(23)}
+                    view.evaluateJavaScript("atashi.move(640,270,false,true)")
+                    DispatchQueue.main.asyncAfter(deadline:.now()+0.35){ [self] in
+                        view.evaluateJavaScript("atashi.inspect().frames"){ [self] result,_ in
+                            guard (result as? Int ?? 0)>before else {exit(24)}
+                            print("Suspend and wake checks passed")
+                            checkMenu()
+                        }
+                    }
+                }
+            }
         }
     }
     func checkMenu() {
@@ -326,7 +416,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
                     guard bitmap.colorAt(x:0,y:0)?.alphaComponent == 0,
                           (bitmap.colorAt(x:bitmap.pixelsWide/2,y:bitmap.pixelsHigh/2)?.alphaComponent ?? 0)>0.9 else { exit(6) }
                     guard self.sawCoverage && self.coveredAt == -Double.infinity else {exit(12)}
-                    self.checkMenu()
+                    self.checkPause()
                 }
             }
         }

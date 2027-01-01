@@ -118,17 +118,20 @@ export function stardust(canvas){
   for(const [a,b] of [[1,0],[0,1],[-1,0],[0,-1]])c.quadraticCurveTo(x,y,x+a*r*.76,y+b*r)
   c.fill()
  }
- let width,height
+ let width,height,painted=false
  return (dt,x,y,k,burst,night)=>{
   const scale=canvas.width/innerWidth
   c.setTransform(scale,0,0,scale,0,0)
-  c.clearRect(0,0,innerWidth,innerHeight)
+  if(painted)c.clearRect(0,0,innerWidth,innerHeight)
+  painted=false
   if(reduced.matches||width!==canvas.width||height!==canvas.height){
    path.reset();bursts.length=0
    width=canvas.width;height=canvas.height
    if(reduced.matches)return
   }
   path.step(dt,x,y,k)
+  if(!path.points.length&&!bursts.length&&!burst)return
+  painted=true
   const stamp=brushes[+night]
   c.shadowBlur=0
   c.globalCompositeOperation=night?'lighter':'source-over'

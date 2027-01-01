@@ -1,6 +1,14 @@
+// Only settled poses may slow down. Input bypasses the frame deadline.
+export function desktopFPS(pet,target){
+ if(target.drag||target.idle<1.5||pet.hug<.99||pet.jump<.9||pet.pendingJump||pet.fx.kind)return 60
+ const {seat,sleep}=pet.rest
+ if(seat>0&&seat<1)return 60
+ return sleep>.97?12:seat===1?20:30
+}
+
 // Keep the simulation and gesture recognizer in raw pointer coordinates.
 // Only the rendered character and held star move aside after a catch.
-export function connect({sample,target,size,getPet,sound,dust,reset}){
+export function connect({sample,target,size,getPet,sound,dust,reset,wake=()=>{}}){
  let initialized=false,enabled=false,start=null
  let px=0,py=0,from=0,to=0,fromY=0,toY=0,elapsed=0
  let left=false,belowLine=false
@@ -85,10 +93,12 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
    if(!trail)dust.width=dust.width
    config.trail=trail
    config.paused=paused
+   wake()
    if(enabled!==audio){enabled=audio;sound.click()}
    if(paused){start=null;target.drag=false;initialized=false}
   },
   move(x,y,down,newScreen){
+   wake()
    const pet=getPet()
    px=x;py=y
    if(!initialized||newScreen){
@@ -110,6 +120,7 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
    }
   },
   action(name){
+   wake()
    const pet=getPet()
    if(name==='jump')pet.requestJump()
    else pet.fx.start(name)

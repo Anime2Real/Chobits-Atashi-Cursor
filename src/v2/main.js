@@ -1,4 +1,4 @@
-import {connect} from '../../desktop/bridge.mjs'
+import {connect,desktopFPS} from '../../desktop/bridge.mjs'
 const desktop=typeof ATASHI_DESKTOP!=='undefined'&&ATASHI_DESKTOP
 import {Cues,soundSwitch,stardust} from './effects.mjs'
 import {Gestures,demo} from './gestures.mjs'
@@ -170,22 +170,34 @@ canvas.onwheel=e=>{
  if(target.preview||show||auto){intro=false;mode(false)}
  if(!pet.fx.kind)pet.fx.start('toss',Math.sign(e.deltaY))
 }
-let host
+let host,frameID=0,deadline=0
+function wake(){
+ deadline=0
+ if(host.paused){
+  cancelAnimationFrame(frameID)
+  frameID=0
+ }else if(!frameID){
+  last=performance.now()-1000/60
+  frameID=requestAnimationFrame(frame)
+ }
+}
 if(desktop){
  intro=false
  mode(false)
- host=connect({sample,target,size,getPet:()=>pet,sound:$('sound'),dust,reset:()=>strokes.reset()})
+ host=connect({wake,sample,target,size,getPet:()=>pet,sound:$('sound'),dust,reset:()=>strokes.reset()})
 }
 // Verlet velocities and distance constraints run at a fixed 120 Hz.
 const tick=1/120
 let pending=tick
 function frame(now){
  if(desktop){
-  const interval=target.idle>3&&!pet.fx.kind&&pet.jump>=.9?1000/24:1000/60
-  if(host.paused||now-last<interval-1){requestAnimationFrame(frame);return}
+  if(host.paused){frameID=0;return}
+  if(now<deadline-1){frameID=requestAnimationFrame(frame);return}
+  const interval=1000/desktopFPS(pet,target)
+  deadline=(Math.abs(now-deadline)<interval/2?deadline:now)+interval
   host.frames=(host.frames||0)+1
  }
- const dt=clamp((now-last)/1000,.0001,.05);last=now;clock+=dt
+ const dt=clamp((now-last)/1000,.0001,desktop ? .1 : .05);last=now;clock+=dt
  if(desktop)host.step(dt)
  const k=Math.min(+size.value,h*.42,w*.50)/340
  if(auto){
@@ -255,6 +267,6 @@ function frame(now){
  if(!desktop||host.trail)trail(dt,star.position.x+w/2,h/2-star.position.y,k,burst,night)
  renderer.render(scene,camera)
  if(desktop)host.report(star.position.x+w/2,h/2-star.position.y,now)
- requestAnimationFrame(frame)
+ frameID=requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+frameID=requestAnimationFrame(frame)
