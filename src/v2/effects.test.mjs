@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Cues} from './effects.mjs'
+import {Cues,LightPath} from './effects.mjs'
 test('one cue per action, without repeats during held poses',()=>{
  const cues=new Cues(),events=[]
  const frame=(air,hug,kind='')=>{
@@ -29,4 +29,23 @@ test('each takeoff sounds once and landing is silent',()=>{
   cues.update({air,hug:0,fx:{kind:''}},e=>events.push(e))
  }
  assert.deepEqual(events,['jump','jump'])
+})
+
+test('light path follows distance at different frame rates and clears at rest',()=>{
+ for(const hz of [30,60,120]){
+  const trail=new LightPath()
+  for(let i=0;i<=hz;i++)trail.step(1/hz,i*600/hz,80,1)
+  assert.equal(trail.points.length,60)
+  assert(trail.points.every((p,i)=>p.x===(i+1)*10))
+  for(let i=0;i<2*hz;i++)trail.step(1/hz,600,80,1)
+  assert.equal(trail.points.length,0)
+ }
+})
+test('no stripe across pointer jumps, bounded light samples during rapid turns',()=>{
+ const trail=new LightPath()
+ trail.step(.01,10,10,.5)
+ trail.step(.01,650,200,.5)
+ assert.equal(trail.points.length,0)
+ for(let i=0;i<90;i++)trail.step(.01,650+i%2*140,200,.5)
+ assert(trail.points.length>0&&trail.points.length<=170)
 })

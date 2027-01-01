@@ -55,48 +55,107 @@ export function soundSwitch(button){
  return play
 }
 
-export function stardust(canvas){
- const c=canvas.getContext('2d'),pool=[]
- const reduced=matchMedia('(prefers-reduced-motion: reduce)')
- let lastX,lastY
- function add(x,y,r,dx,dy,life){
-  if(pool.length>=90)pool.shift()
-  pool.push({x,y,r,dx,dy,life,t:0})
+// Sample by distance so slow movement and high refresh rates do not pile
+// more light onto the same point. A jump across the page starts a new path.
+const lifetime=1.34
+export class LightPath {
+ constructor(){this.reset()}
+ reset(){
+  this.points=[]
+  this.x=this.y=undefined
+  this.carry=0
  }
+ step(dt,x,y,k){
+  const points=this.points
+  for(const p of points)p.age+=dt
+  while(points.length&&points[0].age>=lifetime)points.shift()
+  const dx=x-this.x,dy=y-this.y,d=Math.hypot(dx,dy)
+  const gap=Math.max(3,10*k)
+  if(!Number.isFinite(d)||d>Math.max(190,420*k)){
+   this.carry=0
+  }else if(d>0){
+   let step=gap-(this.carry%gap)
+   for(;step<=d;step+=gap){
+    const u=step/d
+    points.push({x:this.x+dx*u,y:this.y+dy*u,age:dt*(1-u),
+     speck:Math.random()<.43,offset:Math.random()-.5,size:Math.random()})
+   }
+   this.carry=gap-(step-d)
+   if(points.length>170)points.splice(0,points.length-170)
+  }
+  this.x=x;this.y=y
+ }
+}
+
+function glowBrush(night){
+ const stamp=document.createElement('canvas')
+ stamp.width=stamp.height=160
+ const ctx=stamp.getContext('2d')
+ const g=ctx.createRadialGradient(80,80,0,80,80,80)
+ const stops=night?['#fffbd9','#ffe49eba','#ffad7555','#ff95c51a','#ff99c000']:
+  ['#fffefa','#fff6baba','#ffc04d68','#ff936424','#ff936400']
+ const radii=[0,.22,.47,.73,1]
+ radii.forEach((r,i)=>g.addColorStop(r,stops[i]))
+ ctx.fillStyle=g
+ ctx.fillRect(0,0,160,160)
+ return stamp
+}
+
+export function stardust(canvas){
+ const c=canvas.getContext('2d'),path=new LightPath(),bursts=[]
+ const brushes=[glowBrush(false),glowBrush(true)]
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ function glint(x,y,r,alpha){
+  c.globalAlpha=alpha
+  c.beginPath()
+  c.moveTo(x,y-r)
+  for(const [a,b] of [[1,0],[0,1],[-1,0],[0,-1]])c.quadraticCurveTo(x,y,x+a*r*.76,y+b*r)
+  c.fill()
+ }
+ let width,height
  return (dt,x,y,k,burst,night)=>{
   const scale=canvas.width/innerWidth
   c.setTransform(scale,0,0,scale,0,0)
   c.clearRect(0,0,innerWidth,innerHeight)
-  if(reduced.matches){pool.length=0;lastX=undefined;return}
-  const d=Math.hypot(x-lastX,y-lastY)
-  if(d>=12&&d<180){
-   const count=Math.min(7,Math.floor(d/12))
-   for(let i=0;i<count;i++){
-    const u=i/count
-    add(lastX+(x-lastX)*u,lastY+(y-lastY)*u,k*(4+9*Math.random()),(Math.random()-.5)*50,18+Math.random()*26,.36+Math.random()*.33)
+  if(reduced.matches||width!==canvas.width||height!==canvas.height){
+   path.reset();bursts.length=0
+   width=canvas.width;height=canvas.height
+   if(reduced.matches)return
+  }
+  path.step(dt,x,y,k)
+  const stamp=brushes[+night]
+  c.shadowBlur=0
+  c.globalCompositeOperation=night?'lighter':'source-over'
+  for(const p of path.points){
+   const u=p.age/lifetime,fade=1-u*u*(3-2*u)
+   const r=k*(88+32*Math.sin(Math.PI*u))
+   c.globalAlpha=fade*(night ? .12 : .19)
+   c.drawImage(stamp,p.x-r,p.y-r+18*k*u*u,2*r,2*r)
+  }
+  c.globalCompositeOperation='source-over'
+  if(burst)bursts.push({x,y,age:0})
+  for(const b of bursts){
+   b.age+=dt
+   const u=Math.min(1,b.age/.74),r=k*(80+132*(1-(1-u)**3))
+   c.globalAlpha=.84*(1-u)
+   c.drawImage(stamp,b.x-r,b.y-r,2*r,2*r)
+  }
+  c.shadowColor=night?'#ffc057':'#ffa532'
+  c.shadowBlur=5*scale
+  c.fillStyle=night?'#fffde5':'#fffef3'
+  for(const p of path.points){
+   if(!p.speck)continue
+   const u=p.age/lifetime
+   glint(p.x+k*p.offset*36,p.y+k*(p.offset*155+32*u*u),
+    k*(6+13*p.size)*(1-u*.65),Math.sin(Math.PI*u)**.65)
+  }
+  for(const b of bursts){
+   const u=Math.min(1,b.age/.74)
+   for(let i=0;i<12;i++){
+    const a=i*Math.PI/6+u*.18,r=k*(43+(i%2?85:120)*(1-(1-u)**3))
+    glint(b.x+r*Math.cos(a),b.y+r*Math.sin(a),k*(i%2?12:20)*(1-u),1-u*u)
    }
   }
-  if(!(d<12)){lastX=x;lastY=y}
-  if(burst)for(let i=0;i<14;i++){
-   const a=i*Math.PI/7,v=k*(72+Math.random()*94)
-   add(x+Math.cos(a)*44*k,y+Math.sin(a)*44*k,k*(8+Math.random()*10),v*Math.cos(a),v*Math.sin(a),.65)
-  }
-  c.fillStyle=night?'#fff6b8':'#fff9dc'
-  c.shadowColor=night?'#ffce69':'#ffac31'
-  c.shadowBlur=6*scale
-  for(let i=pool.length-1;i>=0;i--){
-   const p=pool[i]
-   p.t+=dt
-   if(p.t>=p.life){pool.splice(i,1);continue}
-   p.x+=dt*p.dx;p.y+=dt*p.dy
-   const u=p.t/p.life,r=p.r*(1-u)
-   c.globalAlpha=1-u*u
-   c.beginPath()
-   for(let j=0;j<8;j++){
-    const a=j*Math.PI/4+u*.8,l=j%2?r*.24:r
-    c.lineTo(p.x+l*Math.cos(a),p.y+l*Math.sin(a)*1.35)
-   }
-   c.closePath();c.fill()
-  }
+  while(bursts.length&&bursts[0].age>=.74)bursts.shift()
  }
 }
