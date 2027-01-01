@@ -8,11 +8,14 @@ const group=Resource.IconGroupEntry.fromEntries(resources.entries)[0]
 const icon=new Data.RawIconItem(readFileSync('desktop/portable/icon.png'),256,256,32)
 Resource.IconGroupEntry.replaceIconsForResource(resources.entries,group.id,group.lang,[icon])
 const info=Resource.VersionInfo.fromEntries(resources.entries)[0]
-info.setFileVersion(3,0,0,1,1033)
-info.setProductVersion(3,0,0,1,1033)
+const {version}=JSON.parse(readFileSync('dist/portable/package.json','utf8'))
+const numbers=version.split('-')[0].split('.').map(Number)
+const build=Number(readFileSync('desktop/Info.plist','utf8').match(/<key>CFBundleVersion<\/key>\s*<string>(\d+)/)[1])
+info.setFileVersion(...numbers,build,1033)
+info.setProductVersion(...numbers,build,1033)
 info.setStringValues({lang:1033,codepage:1200},{
   CompanyName:'Anime2Real',FileDescription:'Atashi',ProductName:'Atashi',
-  OriginalFilename:'Atashi.exe',InternalName:'Atashi',ProductVersion:'3.0.0-preview.1'
+  OriginalFilename:'Atashi.exe',InternalName:'Atashi',ProductVersion:version
 })
 info.outputToResourceEntries(resources.entries)
 resources.outputResource(exe)

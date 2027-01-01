@@ -6,9 +6,14 @@ on:
         description: Save signed ZIP for repository readers
         type: boolean
         default: false
-  push:
-    branches: [main]
-    paths: [desktop/Info.plist]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      save_artifact:
+        required: true
+        type: boolean
 permissions:
   contents: read
 concurrency:
@@ -29,6 +34,10 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: npm test
+      - if: inputs.tag != ''
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python3 scripts/release.py stamp "$TAG"
       - name: Sign, notarize and verify the extracted ZIP
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -39,11 +48,12 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash desktop/sign-ci.sh
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' || inputs.save_artifact
+        if: inputs.save_artifact
         with:
-          name: Atashi-macOS-${{ github.sha }}
+          name: desktop-mac
           if-no-files-found: error
-          retention-days: 7
+          overwrite: true
+          retention-days: 1
           path: |
             dist/Atashi-v*-macOS-*.zip
             dist/Atashi-v*-macOS-*.zip.sha256

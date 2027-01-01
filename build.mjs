@@ -19,15 +19,17 @@ const html = readFileSync('src/v2/index.html','utf8')
 writeFileSync('dist/Atashi-v'+version+'.html',html)
 // Keep release links out of the standalone HTML and desktop builds.
 const releases = 'https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases'
-const macRelease='v3.0.0-rc.2'
-const preview='v3.0.0-preview.2'
+const {mac:macRelease,portable}=JSON.parse(readFileSync('desktop/downloads.json','utf8'))
+const unified=macRelease===portable
+const badge=(unified?'':'macOS ')+macRelease.slice(1).replace(/\.0-rc\./,' RC')
+const status=unified?'Windows / Ubuntu · 未签名，未经实机测试':'Windows / Ubuntu · 预览版 2 · 未签名，未经实机测试'
 const packages=[
   ['macOS','Apple Silicon',macRelease,`Atashi-${macRelease}-macOS-arm64.zip`],
-  ['Windows','x64 · ZIP',preview,`Atashi-${preview}-Windows-x64.zip`],
-  ['Ubuntu','amd64 · DEB',preview,`Atashi-${preview}-Ubuntu-amd64.deb`]
+  ['Windows','x64 · ZIP',portable,`Atashi-${portable}-Windows-x64.zip`],
+  ['Ubuntu','amd64 · DEB',portable,`Atashi-${portable}-Ubuntu-amd64.deb`]
 ]
 const nav = `<nav aria-label="桌面版下载" class="downloads">
-  <div class="caption"><strong>桌面版下载</strong><span>macOS 3.0 RC2</span></div>
+  <div class="caption"><strong>桌面版下载</strong><span>${badge}</span></div>
   <div class="packages">${packages.map(([os,arch,tag,file])=>`
     <a class="download" href="${releases}/download/${tag}/${file}" aria-describedby="requirements">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -36,7 +38,7 @@ const nav = `<nav aria-label="桌面版下载" class="downloads">
       <b>${os}</b><span>${arch}</span>
     </a>`).join('')}
   </div>
-  <div id="requirements">macOS 14+ · 已签名并通过 Apple 公证<br>Windows / Ubuntu · 预览版 2 · 未签名，未经实机测试</div>
+  <div id="requirements">macOS 14+ · 已签名并通过 Apple 公证<br>${status}</div>
   <a class="guide" href="${releases}/tag/${macRelease}">安装说明与校验 ↗</a>
   <a class="guide" href="${releases}">全部版本 ↗</a>
 </nav>`
@@ -90,6 +92,7 @@ const page=html
   .replace('<footer>',nav+'<footer>')
 const localized = localize(page)
 writeFileSync('docs/index.html', localized)
+if(process.argv.includes('--pages-only')) process.exit(0)
 mkdirSync('dist/atashi-page/assets',{recursive:true})
 mkdirSync('dist/atashi-page/audio',{recursive:true})
 let scriptIndex = 0

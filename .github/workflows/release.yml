@@ -1,0 +1,106 @@
+name: Desktop release
+run-name: Desktop ${{ inputs.tag || 'dry run' }}
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag on main (leave blank for a dry run)
+        type: string
+      source:
+        description: Commit from the tag event
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: atashi-desktop-release
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: plan
+        env:
+          TAG: ${{ inputs.tag }}
+          SOURCE: ${{ inputs.source }}
+        run: |
+          set -eu
+          python3 scripts/release.py plan "$TAG" >> "$GITHUB_OUTPUT"
+          if [[ -n "$TAG" ]]; then
+            test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
+            test "${SOURCE:-$GITHUB_SHA}" = "$GITHUB_SHA"
+          fi
+  mac:
+    needs: plan
+    uses: ./.github/workflows/sign-mac.yml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      save_artifact: ${{ inputs.tag != '' }}
+  portable:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test && python3 -B scripts/test_release.py
+      - run: python3 scripts/release.py site "$TAG"
+      - name: Package and verify Windows x64 and Ubuntu amd64
+        run: |
+          npm run package:portable
+          cd dist/platforms
+          sha256sum -c SHA256SUMS
+          dpkg-deb --info *.deb
+      - uses: actions/upload-artifact@v4
+        if: inputs.tag != ''
+        with:
+          name: desktop-portable
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          path: dist/platforms/
+  publish:
+    needs: [plan, mac, portable]
+    if: inputs.tag != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      pages: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: dist/release
+      - name: Check all three digests and generate download pages
+        run: |
+          python3 scripts/release.py collect "$TAG"
+          npm ci --ignore-scripts
+          python3 scripts/release.py site "$TAG"
+      - name: Stage, verify, publish and deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish.sh

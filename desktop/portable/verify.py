@@ -15,6 +15,7 @@ with zipfile.ZipFile(win) as archive:
         header=binary.read(4096)
         pe=struct.unpack_from('<I',header,60)[0]
         assert header[:2]==b'MZ' and header[pe:pe+6]==b'PE\0\0\x64\x86'
+    assert version.encode('utf-16-le') in archive.read('Atashi/Atashi.exe')
     for file in app.iterdir():
         assert archive.read('Atashi/resources/app/'+file.name)==file.read_bytes()
     print('Verified Windows x64 PE and bundled resources')
@@ -22,7 +23,9 @@ with TemporaryDirectory() as tmp:
     subprocess.run(['ar','x',deb.absolute()],cwd=tmp,check=True)
     assert (Path(tmp)/'debian-binary').read_bytes()==b'2.0\n'
     with tarfile.open(Path(tmp)/'control.tar.gz') as control:
-        assert b'Architecture: amd64' in control.extractfile('./control').read()
+        metadata = control.extractfile('./control').read().splitlines()
+        assert b'Architecture: amd64' in metadata
+        assert ('Version: '+version.replace('-','~')).encode() in metadata
     with tarfile.open(Path(tmp)/'data.tar.gz') as data:
         base='./opt/atashi/'
         exe=data.getmember(base+'atashi')
@@ -35,7 +38,7 @@ with TemporaryDirectory() as tmp:
             assert data.extractfile(base+'resources/app/'+file.name).read()==file.read_bytes()
     print('Verified Ubuntu amd64 ELF, launcher, permissions and bundled resources')
 with (out/'SHA256SUMS').open('w') as report:
-    for path in sorted(out.iterdir()):
+    for path in sorted([win,deb]):
         if path.suffix in ('.zip','.deb'):
             digest=hashlib.sha256()
             with path.open('rb') as source:
