@@ -106,3 +106,27 @@ test('both mitten roots stay inside the moving dress during diagonal flights and
   }
  }
 })
+
+test('running palms clear the skirt throughout the stride before takeoff',()=>{
+ const actor=rig(),f=new Follower(640,360)
+ const dress=actor.pet.getObjectByName('Dress'),palm=new Vector3()
+ for(const speed of [250,320,440,590,720,825]){
+  for(const degrees of [-90,-55,0,45,70,90,115,180])for(let i=0;i<32;i++){
+   f.speed=speed
+   f.yaw=degrees*Math.PI/180
+   f.phase=i*Math.PI/16
+   actor.update(f,i*dt,dt)
+   for(const s of [-1,1]){
+    const hand=actor.pet.getObjectByName('Hand'+s)
+    // Center of the y=101 mitten ring, including the profile shader's
+    // 9 * (136-101)/45 setback. Compare in the tilted dress frame.
+    palm.set(s*34,101,56-7*hand.material.uniforms.profile.value)
+    dress.worldToLocal(hand.localToWorld(palm))
+    // Approximate the skirt flare from the y=111 and y=80 rings.
+    const radius=57+.65*(111-palm.y)
+    assert(Math.hypot(palm.x,palm.z)>radius,
+     hand.name+' inside skirt at speed '+speed+', yaw '+degrees+', step '+i)
+   }
+  }
+ }
+})

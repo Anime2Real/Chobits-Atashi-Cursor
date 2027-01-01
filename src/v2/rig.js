@@ -255,7 +255,10 @@ export function rig(){
   // rotates the palm about this point instead of translating the whole hand.
   const chase=T.MathUtils.smoothstep(Math.max(f.speed/440,f.lift,glide,Math.abs(stop),f.brake),.2,1)
   const bind=chase*(1-Math.max(hug,air,fx.reach,fx.toss,fx.pet,fx.dizzy,sit))
-  const azimuth=.72+.38*profile.value
+  // Steer the running elbows out over the flared skirt. Keep the
+  // shoulder planted, then fold back in for flight and braking.
+  const run=bind*(1-glide)*(1-Math.min(1,Math.abs(stop)))
+  const azimuth=T.MathUtils.lerp(.72+.38*profile.value,1.06+.26*profile.value,run)
   // Fold the legs under the hem before bringing the toes forward.
   const foldLeg=T.MathUtils.smoothstep(sit,0,.46)
   const extend=T.MathUtils.smoothstep(sit,.22,.61)
@@ -285,9 +288,10 @@ export function rig(){
    shoulder.set(s*39*sin(azimuth),136,39*cos(azimuth)).multiply(parts.Dress.scale)
     .applyQuaternion(parts.Dress.quaternion).add(parts.Dress.position)
    pivot.set(s*37+handX,136+handY,38+handZ).lerp(shoulder,bind)
-   const {x,y,z}=pivot
-   pose(hand,136,38,swingAngle,y-136,z-38)
-   hand.position.x=x-s*37
+   const spread=run*(2-run)*(.84+.25*swingAngle)
+   hand.rotation.set(swingAngle,0,s*spread,'ZXY')
+   shoulder.set(s*37,136,38).applyQuaternion(hand.quaternion)
+   hand.position.copy(pivot).sub(shoulder)
   }
  }}
 }
