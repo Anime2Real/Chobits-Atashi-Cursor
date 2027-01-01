@@ -72,7 +72,10 @@ function background(){
  c.setTransform(dpr,0,0,dpr,0,0)
  c.clearRect(0,0,w,h)
  if(night){
-  const x=w*.24,y=h*.24,r=Math.min(w,h)*.064
+  const r=Math.min(w,h)*.064
+  const download=document.querySelector('nav.mac')
+  const x=download&&w>640?w*.72:w*.24
+  const y=download&&w<=640?Math.max(h*.24,download.getBoundingClientRect().bottom+r+10):h*.24
   c.save()
   c.fillStyle='#fff0b9';c.shadowBlur=27*dpr;c.shadowColor='#ffe6a6'
   c.translate(x,y);c.rotate(.56)
