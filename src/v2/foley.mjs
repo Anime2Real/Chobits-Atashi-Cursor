@@ -1,6 +1,6 @@
 // Short, mono sound effects. Render once per device sample rate and cache
 // the resulting buffers so gestures never allocate a graph of oscillators.
-export const lengths={jump:.45,catch:1.32,pet:.38,dizzy:.4,toss:1.3}
+export const lengths={jump:.45,catch:1.32,pet:.38,dizzy:.4,toss:.4}
 const {PI,sin,cos,exp,min,max}=Math
 const tau=2*PI
 export function renderCue(kind,rate){
@@ -45,8 +45,7 @@ export function renderCue(kind,rate){
    tone(0,.4,.016,.108,.079,t=>655*(1+.085*cos(33*t)-.92*t))
    break
   case 'toss':
-   glass(.012,1020,.063,.67)
-   glass(.925,810,.057,.36)
+   glass(.008,1020,.066,.38)
    break
  }
  return out
