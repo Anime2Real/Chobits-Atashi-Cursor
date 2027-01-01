@@ -1,6 +1,6 @@
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync} from 'node:fs'
-const dir='dist/Atashi.app/Contents/Resources/'
+const dir=process.argv[2] ? process.argv[2]+'/' : 'dist/Atashi.app/Contents/Resources/'
 const result=await build({entryPoints:['src/v2/main.js'],bundle:true,minify:true,
  define:{ATASHI_DESKTOP:'true'},write:false})
 const html=readFileSync('src/v2/index.html','utf8')

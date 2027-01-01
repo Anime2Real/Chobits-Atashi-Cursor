@@ -95,13 +95,21 @@ const outline=new T.ShaderMaterial({
  #include <colorspace_fragment>
  }`
 })
+// A fixed clip-space bias pulls the back of a small hand through its
+// palm at desktop sizes. Keep the hand's depth offset in model units.
+const handOutline=outline.clone()
+handOutline.vertexShader=`void main(){
+ vec4 view=modelViewMatrix*vec4(position+normal*2.15,1.);
+ view.z+=min(7.5,13.5*length(modelViewMatrix[0].xyz));
+ gl_Position=projectionMatrix*view;
+}`
 export function createModel(){
  const group=new T.Group()
  const pink=pigment('#f9c9e4','#e8aaca'),cream=pigment('#fff2d7','#f2d6b0')
  function part(name,rings,material){
   const geo=loft(rings,name==="Dress"),mesh=new T.Mesh(geo,material)
   mesh.name=name
-  mesh.add(new T.Mesh(geo,outline))
+  mesh.add(new T.Mesh(geo,name.startsWith("Hand")?handOutline:outline))
   group.add(mesh)
  }
  part('Hood',[[340,0,0,0,0],[339,0,0,16,16],[333,0,0,39,40],[318,0,0,63,65],

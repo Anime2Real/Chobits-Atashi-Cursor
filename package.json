@@ -6,10 +6,16 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test src/v2/*.test.mjs",
-    "desktop": "bash desktop/build.sh"
+    "desktop": "bash desktop/build.sh",
+    "portable": "node desktop/portable/build.mjs",
+    "package:portable": "npm run portable && python3 desktop/portable/package.py && python3 desktop/portable/verify.py"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
     "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "pe-library": "2.0.3",
+    "resedit": "3.1.1"
   }
 }
