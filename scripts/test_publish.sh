@@ -31,7 +31,7 @@ next=$(python3 -c "import plistlib; print(int(plistlib.load(open('desktop/Info.p
 for TAG in "v$next.0.0-rc.1" "v$next.0.0"; do
   export TAG MOCK=$work/$TAG
   mkdir "$MOCK"
-  cp -R desktop scripts src build.mjs build-v1.mjs page-language.mjs package.json README.md "$MOCK/"
+  cp -R desktop scripts src build.mjs build-v1.mjs page-language.mjs package.json README.md README.ja.md README.en.md "$MOCK/"
   ln -s "$PWD/node_modules" "$MOCK/node_modules"
   (
     cd "$MOCK"; mkdir -p docs/v1 dist/release
@@ -40,7 +40,7 @@ for TAG in "v$next.0.0-rc.1" "v$next.0.0"; do
     git config tag.gpgsign false
     git config user.name Test
     git config user.email test@example.org
-    git add desktop scripts README.md; git commit -qm initial; git tag -a "$TAG" -m test
+    git add desktop scripts README.md README.ja.md README.en.md; git commit -qm initial; git tag -a "$TAG" -m test
     git init -q --bare "$MOCK/remote"; git remote add origin "$MOCK/remote"; git push -q origin main --tags
     export GITHUB_SHA=$(git rev-parse HEAD)
     python3 scripts/release.py site "$TAG"
@@ -51,8 +51,11 @@ for TAG in "v$next.0.0-rc.1" "v$next.0.0"; do
     grep -Fx "release edit $TAG --draft=false $flag" calls
     if [[ $TAG == *-* ]]; then
       ! grep -F 'pages/builds' calls || exit 1
-      git diff --exit-code "$GITHUB_SHA" HEAD -- desktop/downloads.json docs README.md
+      git diff --exit-code "$GITHUB_SHA" HEAD -- desktop/downloads.json docs README.md README.ja.md README.en.md
     else
+      for readme in README.md README.ja.md README.en.md; do
+        test "$(git show "HEAD:$readme" | grep -Fc "/download/$TAG/Atashi-$TAG-")" = 3
+      done
       grep -F 'api -X POST repos/local/Atashi/pages/builds' calls
     fi
     grep -F 'release create' calls | grep -F 'release.json'

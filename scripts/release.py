@@ -42,7 +42,7 @@ def stamp(tag):
 def site(tag):
     old = stamp(tag)
     manifest.write_text(json.dumps(dict(mac=tag,portable=tag),indent=2)+'\n')
-    for path in map(Path, ['README.md','desktop/README.md','desktop/portable/README.md']):
+    for path in map(Path, ['README.md','README.ja.md','README.en.md','desktop/README.md','desktop/portable/README.md']):
         text = path.read_text()
         # Match whole tags only, so rc.2 cannot change rc.20.
         pattern = '|'.join(map(re.escape, old.values()))
