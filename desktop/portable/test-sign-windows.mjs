@@ -4,7 +4,7 @@ import {mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync} from 'node:
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {
-  certificateTableSize, findPeFiles, loadConfig, signDirectory, signFile, verifyDirectory
+  certificateTableSize, findPeFiles, loadConfig, queryAuthenticodeSignatures, signDirectory, signFile, verifyDirectory
 } from './sign-windows.mjs'
 
 function fakePe(size = 4096, withCert = false) {
@@ -132,6 +132,24 @@ test('signFile rejects API errors and unsigned API responses', async t => {
     config: CONFIG, execFileSyncImpl,
     fetchImpl: async (_url, init) => new Response(await init.body.get('file').arrayBuffer(), {status: 200})
   }), /unsigned or unchanged/)
+})
+
+test('queryAuthenticodeSignatures parses NDJSON lines into one result per file', () => {
+  const files = ['C:\\a.exe', 'C:\\dir with space\\b.dll']
+  let capturedInput
+  const rows = [
+    {Path: files[0], Status: 'Valid', SerialNumber: 'ABC', HasTimestamp: true},
+    {Path: files[1], Status: 'Valid', SerialNumber: 'ABC', HasTimestamp: true}
+  ]
+  const execFileSyncImpl = (cmd, args, opts) => {
+    capturedInput = opts.input
+    assert.ok(args.includes('-Command'))
+    return rows.map(r => JSON.stringify(r)).join('\r\n') + '\r\n'
+  }
+  const result = queryAuthenticodeSignatures(files, {execFileSyncImpl})
+  assert.equal(capturedInput, JSON.stringify(files))
+  assert.equal(result.length, 2)
+  assert.deepEqual(result.map(r => r.Path), files)
 })
 
 test('verifyDirectory rejects wrong signer, untrusted status, missing timestamp and bad version', t => {

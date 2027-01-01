@@ -87,22 +87,23 @@ export async function signFile(filePath, {config, signtool = DEFAULT_SIGNTOOL, f
 export function queryAuthenticodeSignatures(files, {execFileSyncImpl = execFileSync, powershellPath = 'powershell.exe'} = {}) {
   const script = [
     "$ProgressPreference='SilentlyContinue'",
-    '$paths = @([Console]::In.ReadToEnd() | ConvertFrom-Json)',
-    '$result = foreach ($p in $paths) {',
+    '$paths = ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd())',
+    'for ($i = 0; $i -lt $paths.Count; $i++) {',
+    '  $p = [string]$paths[$i]',
     '  $s = Get-AuthenticodeSignature -LiteralPath $p',
-    '  [pscustomobject]@{',
+    '  $row = [pscustomobject]@{',
     '    Path = $p',
     '    Status = $s.Status.ToString()',
     "    SerialNumber = $(if ($null -ne $s.SignerCertificate) { $s.SignerCertificate.SerialNumber } else { '' })",
     '    HasTimestamp = ($null -ne $s.TimeStamperCertificate)',
     '  }',
-    '}',
-    '@($result) | ConvertTo-Json -Compress'
+    '  [Console]::Out.WriteLine((ConvertTo-Json -InputObject $row -Compress))',
+    '}'
   ].join('\n')
   const out = execFileSyncImpl(powershellPath, ['-NoProfile', '-Command', script], {
     input: JSON.stringify(files), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024
   })
-  return JSON.parse(out)
+  return String(out).split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith('{')).map(line => JSON.parse(line))
 }
 
 export function verifyDirectory(root, {config, signtool = DEFAULT_SIGNTOOL, execFileSyncImpl = execFileSync, querySignatures} = {}) {
