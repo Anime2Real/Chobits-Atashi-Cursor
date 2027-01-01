@@ -35,7 +35,7 @@ function pigment(color,shade,head){
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 p,n;
    uniform vec3 base,shadow;
-   uniform float lids,joy,dizzy;
+   uniform float lids,joy,dizzy,profile;
    float fill(float d){float a=max(.04,fwidth(d)*.55);return 1.-smoothstep(-a,a,d);}
    void main(){
     float light=dot(normalize(n),normalize(vec3(-.35,.65,.78)));
@@ -44,16 +44,17 @@ function pigment(color,shade,head){
      // Draw the opening directly on the shell, including its curved seam.
      float y=p.y-247.;
      float seam=37.+.13*y+.0055*y*y-p.z;
+     seam-=profile*(31.+.115*y-.002*y*y);
      col=mix(col,vec3(.089,.041,.075),fill(seam-1.5));
      vec3 cream=mix(vec3(.945,.752,.504),vec3(1.,.882,.674),smoothstep(-.3,.52,light));
      col=mix(col,cream,fill(seam+1.5));
      if(seam<0.){
-      vec2 eye=vec2((atan(abs(p.x),p.z)-.64)*78.-y*.05,y);
+      vec2 eye=vec2((atan(abs(p.x),p.z)-.64-profile*.405)*78.-y*(.05-.18*profile),y);
       // Close to a tapered curved lid. An upturned arc marks the catch.
-      float width=10.6+5.*lids;
+      float width=10.6+5.*lids+profile*(-.55+3.*lids);
       float bend=(1.-2.*joy)*lids;
       eye.y+=bend*(5.-6.*pow(min(abs(eye.x)/width,1.),2.));
-      float oval=length(eye/vec2(width,mix(24.5,1.95,lids)))-1.;
+      float oval=length(eye/vec2(width,mix(24.5-3.*profile,1.95,lids)))-1.;
       vec2 q=eye/vec2(14.,17.);
       float radius=length(q);
       float phase=radius*10.-atan(q.y,q.x+.0001);

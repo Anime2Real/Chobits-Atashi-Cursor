@@ -51,7 +51,7 @@ function flightShape(g,side){
 }
 const bend=`
  uniform vec2 motion;
- uniform float curl;
+ uniform float curl,profile;
  uniform float bob, sideView, bank, fold;
  attribute vec3 flight,flightNormal;
  attribute float along,joint;
@@ -96,6 +96,7 @@ const bend=`
   v.y+=curl*40.*rim*rim*smoothstep(.76,.98,along);
   v.xy=center+tipRoll()*(v.xy-center);
   v+=flex();
+  v.z-=sign(position.x)*19.*profile*(1.-weight())*pow(clamp(1.-position.y/306.,0.,1.),1.35);
   // Ease into ground contact without flattening the resting V2.2 mesh.
   float floorY=1.-motion.y*92.;
   float h=max(0.,v.y-floorY);
@@ -105,7 +106,7 @@ const bend=`
   return v;
  }`
 export function rig(){
- const seated={value:0}
+ const seated={value:0},profile={value:0}
  const hem=new Hem(),cloth=new T.Vector3()
  const pet=createModel(),parts={},chains=[],motion=new T.Vector2(),bob={value:0},sideView={value:0},bank={value:0},fold={value:0}
  for(const m of pet.children){
@@ -127,6 +128,19 @@ export function rig(){
    }
   }
   if(m.name==='Hood'){
+   // Keep face coordinates on the original surface. The profile rounds
+   // the cheek forward and tapers the brow on both shell and ink pass.
+   for(const mesh of [m,m.children[0]]){
+    mesh.material=mesh.material.clone()
+    mesh.material.uniforms.profile=profile
+    mesh.material.vertexShader=`
+     uniform float profile;
+     vec3 silhouette(vec3 p){
+      float cheek=1.-smoothstep(218.,325.,p.y);
+      p.z+=profile*(smoothstep(0.,85.,p.z)*(13.*cheek-3.)+10.*smoothstep(0.,90.,-p.z));
+      return p;
+     }`+mesh.material.vertexShader.replace('vec4(position','vec4(silhouette(position)')
+   }
    // In the turntable the camera moves. Here the head itself rotates.
    m.material.fragmentShader=m.material.fragmentShader.replaceAll('viewMatrix','headView')
    m.material.uniforms.lids={value:0}
@@ -142,6 +156,7 @@ export function rig(){
    chains.push(chain)
    for(const mesh of [m,m.children[0]]){
     mesh.material=mesh.material.clone()
+    mesh.material.uniforms.profile=profile
     mesh.material.uniforms.curl=chain.curl
     mesh.material.uniforms.shifts={value:chain.shifts}
     mesh.material.uniforms.motion={value:motion}
@@ -178,6 +193,10 @@ export function rig(){
   const liftChest=fx.pet*(4-4*cos(fx.age*12))+fx.toss*7
   const rise=bounce+liftChest+(1.7+sleep)*sin(rest.breath)*(1-drive)-58*sit
   pet.rotation.y=f.yaw
+  const angle=Math.abs(Math.atan2(sin(f.yaw),cos(f.yaw)))
+  profile.value=T.MathUtils.smoothstep(angle,Math.PI/4,Math.PI/2)*
+   (1-T.MathUtils.smoothstep(angle,Math.PI/2,Math.PI*.78))
+  parts.Dress.scale.z=1-.14*profile.value
   sideView.value=T.MathUtils.smoothstep(Math.abs(sin(f.yaw)),0,.88)
   bank.value=-sin(f.yaw)*T.MathUtils.smoothstep(cos(f.yaw),-.98,-.1)
   fold.value=.21*T.MathUtils.clamp(2*cos(f.yaw),-1,1)*sin(2*f.yaw)**2*f.lift
@@ -208,9 +227,10 @@ export function rig(){
    const stretch=fx.reach*(.85+.15*s*sin(t*10))
    pose(hand,136,38,s*swing*.4-.36*air-.68*stretch,rise+14*hug+9*air+play*(6+5*s)*sin(rock),(63+28*extend)*hug-4*drive-8*air)
    hand.position.y+=15*stretch+18*fx.toss+57*s*sway+8*fx.pet
+   hand.position.z-=28*profile.value*(1-hug)
    hand.position.z+=12*fx.pet+12*fx.dizzy
    hand.position.z+=18*stretch
-   hand.position.x=s*(10*hug-3*air-4*drive)
+   hand.position.x=s*(10*hug-3*air-4*drive+34*profile.value*(1-hug))
   }
  }}
 }
