@@ -1,3 +1,4 @@
+import {renderCue} from './foley.mjs'
 // Emit only on state transitions, even when a pose lasts several seconds.
 export class Cues {
  constructor(){
@@ -17,27 +18,21 @@ export class Cues {
  }
 }
 
-// Short, non-musical synthesized effects keep the standalone page offline.
-const sounds={
- jump:[310,920,.16],land:[185,62,.1],catch:[1450,960,.24],
- pet:[470,690,.28],dizzy:[540,155,.43],toss:[600,1550,.23]
-}
 export function soundSwitch(button){
  let ctx,master,enabled=false
+ const samples=new Map()
  function play(kind){
   if(!enabled||ctx.state!=='running'||document.hidden)return
-  const [from,to,length]=sounds[kind],t=ctx.currentTime
-  const osc=ctx.createOscillator(),gain=ctx.createGain()
-  osc.frequency.setValueAtTime(from,t)
-  osc.frequency.exponentialRampToValueAtTime(to,t+length)
-  if(kind==='dizzy'||kind==='pet'){
-   for(let i=0;i<16;i++)osc.detune.linearRampToValueAtTime(Math.sin(i*1.5)*190,t+i*length/16)
+  if(!samples.has(kind)){
+   const data=renderCue(kind,ctx.sampleRate)
+   const buffer=ctx.createBuffer(1,data.length,ctx.sampleRate)
+   buffer.copyToChannel(data,0)
+   samples.set(kind,buffer)
   }
-  gain.gain.setValueAtTime(0,t)
-  gain.gain.linearRampToValueAtTime(.095,t+.009)
-  gain.gain.exponentialRampToValueAtTime(.0001,t+length)
-  osc.connect(gain).connect(master)
-  osc.start(t);osc.stop(t+length)
+  const source=ctx.createBufferSource()
+  source.buffer=samples.get(kind)
+  source.connect(master)
+  source.start()
  }
  button.onclick=async()=>{
   try{

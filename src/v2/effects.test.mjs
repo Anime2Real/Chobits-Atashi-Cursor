@@ -11,3 +11,14 @@ test('one cue per action, without repeats during held poses',()=>{
  frame(0,0,'pet');frame(0,0,'dizzy');frame(0,1)
  assert.deepEqual(events,['jump','land','catch','toss','pet','dizzy','catch'])
 })
+
+import {lengths,renderCue} from './foley.mjs'
+test('all six effects fade to silence and leave headroom for overlapping gestures',()=>{
+ for(const rate of [44100,48000,96000])for(const kind of Object.keys(lengths)){
+  const pcm=renderCue(kind,rate)
+  assert.equal(pcm[0],0)
+  assert(Math.abs(pcm.at(-1))<.00001)
+  const peak=pcm.reduce((a,x)=>Math.max(a,Math.abs(x)),0)
+  assert(peak>.04&&peak<.3,kind)
+ }
+})
