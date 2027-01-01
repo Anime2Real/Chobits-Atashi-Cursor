@@ -82,6 +82,9 @@ function aim(e){
 }
 canvas.onpointermove=aim
 canvas.onpointerdown=e=>{aim(e);pet.jump=0}
+// Verlet velocities and distance constraints run at a fixed 120 Hz.
+const tick=1/120
+let pending=tick
 function frame(now){
  const dt=clamp((now-last)/1000,.0001,.05);last=now;clock+=dt
  const k=Math.min(+size.value,h*.42,w*.50)/340
@@ -89,9 +92,12 @@ function frame(now){
   const angle=clock*1.22
   target.x=w*(.5+.33*cos(angle));target.y=h*(.42+.26*sin(angle));target.idle=0
  }else target.idle+=dt
- const steps=Math.ceil(dt*120)
- for(let i=0;i<steps;i++)pet.step(dt/steps,target,k,w,h)
- actor.update(pet,clock)
+ pending+=dt
+ while(pending>=tick){
+  pending-=tick
+  pet.step(tick,target,k,w,h)
+  actor.update(pet,clock-pending,tick)
+ }
  const x=pet.x-w/2,y=h/2-pet.y
  actor.pet.scale.setScalar(k)
  actor.pet.position.set(x,y+k*(-170+pet.air*92),0)

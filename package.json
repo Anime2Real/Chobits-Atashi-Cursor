@@ -1,11 +1,11 @@
 {
   "name": "chobits-atashi-cursor",
-  "version": "2.0.0",
+  "version": "2.1.0-preview",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test src/v2/motion.test.mjs"
+    "test": "node --test src/v2/*.test.mjs"
   },
   "dependencies": {
     "esbuild": "^0.28.2",

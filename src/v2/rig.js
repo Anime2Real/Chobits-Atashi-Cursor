@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {createModel} from './model.js'
+import {EarChain,links} from './ears.mjs'
+import {gait,soleOffset} from './gait.mjs'
 const {sin,cos}=Math
 // Bend each ear progressively from its anchored root. Use the same deformation
 // for the front surface and the back-facing outline.
@@ -45,17 +47,25 @@ function flightShape(g,side){
  target.computeVertexNormals()
  g.setAttribute('flight',p);g.setAttribute('flightNormal',target.attributes.normal)
  g.setAttribute('along',new T.Float32BufferAttribute(weights,1))
+ g.setAttribute('joint',new T.Float32BufferAttribute(weights.map((_,i)=>Math.floor(i/96)*links/rows),1))
 }
 const bend=`
- uniform vec4 motion;
+ uniform vec2 motion;
  uniform float bob, sideView, bank, fold;
  attribute vec3 flight,flightNormal;
- attribute float along;
+ attribute float along,joint;
+ uniform vec3 shifts[${links+1}];
+ // Interpolate displacement rather than rebuilding the resting cross sections.
+ vec3 flex(){
+  int i=min(int(joint),${links-1});
+  float f=joint-float(i);
+  vec3 a=shifts[max(i-1,0)],b=shifts[i],c=shifts[i+1],d=shifts[min(i+2,${links})];
+  return mix(b,c,f*f*(3.-2.*f))+.5*f*(1.-f)*((1.-f)*(c-a)-f*(d-b));
+ }
  attribute vec2 offsetYZ;
- float weight(){return clamp(motion.x*mix(.44,1.,sideView)+.25*motion.w,0.,1.);}
+ float weight(){return clamp(motion.x*mix(.44,1.,sideView)+.25*motion.y,0.,1.);}
  mat2 lag(){
-  float t=-motion.z*along*(1.0-.32*along)*mix(.35,.65,sideView);
-  t+=fold*sign(position.x)*smoothstep(0.,.77,along);
+  float t=fold*sign(position.x)*smoothstep(0.,.77,along);
   return mat2(cos(t),-sin(t),sin(t),cos(t));
  }
  mat2 pitch(){
@@ -74,16 +84,17 @@ const bend=`
   vec3 v=mix(position,posed,weight());
   // The root follows the hood; only a delayed, small wave reaches the tips.
   v.y+=bob*(1.-smoothstep(.05,.88,along));
-  v.y+=along*motion.x*4.*sin(motion.y-3.2*along+sign(position.x)*.55);
+  v+=flex();
   // Ease into ground contact without flattening the resting V2.2 mesh.
-  float h=max(0.,v.y-1.);
-  v.y=mix(v.y,1.+h+3.*exp(-h/3.),motion.x);
+  float floorY=1.-motion.y*92.;
+  float h=max(0.,v.y-floorY);
+  v.y=floorY+h+motion.x*3.*exp(-h/3.);
   v.x+=sign(position.x)*along*motion.x*(1.-sideView)*52.;
   v.xz=lag()*v.xz;
   return v;
  }`
 export function rig(){
- const pet=createModel(),parts={},motion=new T.Vector4(),bob={value:0},sideView={value:0},bank={value:0},fold={value:0}
+ const pet=createModel(),parts={},chains=[],motion=new T.Vector2(),bob={value:0},sideView={value:0},bank={value:0},fold={value:0}
  for(const m of pet.children){
   parts[m.name]=m
   if(m.name==='Hood'){
@@ -95,8 +106,11 @@ export function rig(){
   }
   if(m.name.startsWith('Ear')){
    flightShape(m.geometry,Number(m.name.slice(3)))
+   const chain=new EarChain(m.geometry,Number(m.name.slice(3)))
+   chains.push(chain)
    for(const mesh of [m,m.children[0]]){
     mesh.material=mesh.material.clone()
+    mesh.material.uniforms.shifts={value:chain.offset}
     mesh.material.uniforms.motion={value:motion}
     mesh.material.uniforms.bob=bob
     mesh.material.uniforms.sideView=sideView
@@ -113,24 +127,32 @@ export function rig(){
   pivot.set(0,y,z).applyQuaternion(m.quaternion)
   m.position.set(0,y+dy,z+dz).sub(pivot)
  }
- return {pet,update(f,t){
-  const {phase:p,run:r,air,hug}=f, swing=sin(p)*r
-  const bounce=11*r*Math.abs(sin(p))+1.7*sin(t*2.6)*(1-r)
+ return {pet,chains,update(f,t,dt){
+  const {air,hug}=f
+  const {feet,drive,lean,bounce,roll,swing}=gait(f)
+  const rise=bounce+1.7*sin(t*2.6)*(1-drive)
   pet.rotation.y=f.yaw
   sideView.value=T.MathUtils.smoothstep(Math.abs(sin(f.yaw)),0,.88)
   bank.value=-sin(f.yaw)*T.MathUtils.smoothstep(cos(f.yaw),-.98,-.1)
-  fold.value=(.21*T.MathUtils.clamp(2*cos(f.yaw),-1,1))*sin(2*f.yaw)**2*f.lift
-  bob.value=bounce+7*r
-  motion.set(1-(1-f.lift)**1.55,p,f.lag,air)
-  const lean=.14*r
-  pose(parts.Hood,176,0,lean,bounce,0)
-  parts.Hood.rotation.z=-f.turn*.008
-  pose(parts.Dress,165,0,lean*.65,bounce,0)
+  fold.value=.21*T.MathUtils.clamp(2*cos(f.yaw),-1,1)*sin(2*f.yaw)**2*f.lift
+  bob.value=rise+7*drive
+  const lift=1-(1-f.lift)**1.55
+  motion.set(lift,air)
+  const guide={lift,sideView:sideView.value,bank:bank.value,fold:fold.value,bob:bob.value}
+  for(const chain of chains)chain.step(dt,f,guide)
+  parts.Hood.rotation.z=roll
+  pose(parts.Hood,176,0,lean,rise,0)
+  parts.Dress.rotation.z=roll*.6
+  pose(parts.Dress,165,0,lean*.65,rise,0)
   for(const s of [-1,1]){
    const foot=parts['Foot'+s],hand=parts['Hand'+s]
-   pose(foot,72,s*12,-s*swing*.92+s*.4*air,14*r*Math.max(0,s*cos(p)),0)
-   pose(hand,136,38,s*swing*.37,bounce+14*hug,63*hug-4*r)
-   hand.position.x=s*(10*hug+5*air-5*r)
+   const step=feet[s===1?1:0]
+   const reach=step.z*drive
+   const pitch=-Math.atan2(reach,62)+s*.4*air
+   // Rotate around the sole and cancel the static stagger during the stride.
+   pose(foot,1,6+s*12,pitch,step.lift*drive+soleOffset(foot.geometry,pitch,6+s*12),reach-s*12*drive)
+   pose(hand,136,38,s*swing*.4,rise+14*hug,63*hug-4*drive)
+   hand.position.x=s*(10*hug+5*air-4*drive)
   }
  }}
 }

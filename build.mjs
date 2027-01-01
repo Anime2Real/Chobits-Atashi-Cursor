@@ -2,6 +2,7 @@ import './build-v1.mjs'
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync} from 'node:fs'
 
+const {version} = JSON.parse(readFileSync('package.json','utf8'))
 const result = await build({
   entryPoints:['src/v2/main.js'], bundle:true, write:false,
   minify:true, legalComments:'inline'
@@ -9,11 +10,11 @@ const result = await build({
 const source = result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')
 const license = readFileSync('node_modules/three/LICENSE','utf8')
 const html = readFileSync('src/v2/index.html','utf8')
-  .replace('<title>Atashi','<title>Atashi v2.0.0')
+  .replace('<title>Atashi','<title>Atashi v'+version)
   .replace('<script src="chase/demo.js"></script>', () =>
     '<script>\n/* Three.js\n'+license+'*/\n'+source+'\n</script>')
 
-writeFileSync('dist/Atashi-v2.0.0.html',html)
+writeFileSync('dist/Atashi-v'+version+'.html',html)
 const nav = `<nav aria-label="版本">
   <a href="./v1/">二维版</a>
   <a href="https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases">下载</a>

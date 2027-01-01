@@ -1,3 +1,4 @@
+import {stride} from './gait.mjs'
 const {sin,cos,atan2,exp,hypot,PI}=Math
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
@@ -5,7 +6,7 @@ export const wrap=a=>atan2(sin(a),cos(a))
 const damp=(a,b,k,dt)=>a+(b-a)*(1-exp(-k*dt))
 export class Follower {
  constructor(x,y){
-  Object.assign(this,{x,y,yaw:0,turn:0,run:0,phase:0,lag:0,lift:0,hug:0,wait:1,air:0,jump:1})
+  Object.assign(this,{x,y,yaw:0,turn:0,run:0,phase:0,speed:0,push:0,brake:0,lift:0,hug:0,wait:1,air:0,jump:1})
  }
  step(dt,star,k,w,h){
   const dx=star.x-this.x,dy=star.y-this.y,dist=hypot(dx,dy)
@@ -37,9 +38,11 @@ export class Follower {
   if(err>0){this.x+=travel*ex/err;this.y+=travel*ey/err}
   const velocity=travel/(k*dt)
   this.run=damp(this.run,Math.min(1,velocity/480+Math.abs(this.turn)*.022),13,dt)
-  this.phase+=dt*(6+Math.min(14,velocity*.021))*Math.min(1,this.run*5)
-  this.lag=damp(this.lag,this.turn*.068,8,dt)
-  this.lift=damp(this.lift,this.run,6,dt)
+  this.push=clamp((velocity-this.speed)/650,-1,1)
+  this.brake=damp(this.brake,Math.max(0,-this.push),15,dt)
+  this.speed=damp(this.speed,velocity,16,dt)
+  this.phase=(this.phase+2*PI*travel/(k*stride(this.speed))*(1-this.air))%(2*PI)
+  this.lift=damp(this.lift,ease((this.speed-60)/560),9,dt)
   const catchable=close===1&&Math.abs(this.yaw)<.16&&this.jump>.6&&hypot(dx,dy-48*k)<10*k
   this.hug=damp(this.hug,catchable?1:0,catchable?12:30,dt)
  }
