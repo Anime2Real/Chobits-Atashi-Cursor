@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Atashi · 星星落在手心</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#492c44;font:14px system-ui;user-select:none;overflow:hidden;background:#fff9ef}
+canvas{position:fixed;inset:0;touch-action:none}#scene{background:linear-gradient(#e2dcef,#fae8e8 42%,#fff3dd 78%,#efcede)}
+header,footer{position:fixed;pointer-events:none}
+header{top:5%;left:5%}h1{margin:0;font:italic 600 48px Georgia;letter-spacing:-2px}h1 i{font:24px Georgia;color:#ae7066;vertical-align:top}small{letter-spacing:3px;font-size:11px}
+footer{bottom:4%;width:100%;text-align:center}section,nav{display:inline-flex;align-items:center;gap:4px}
+section{pointer-events:auto;box-shadow:0 6px 24px #6540641c;border:1px solid #ffffffa0;border-radius:31px;background:#fffcf8ed;padding:7px 15px 7px 7px}
+button{color:inherit;font:inherit;background:none;cursor:pointer;border:none;padding:10px 15px;border-radius:25px}
+button:hover{background:#f6e5ec}button[aria-pressed=true]{color:white;background:#713f60}input{width:110px;accent-color:#965b78}
+label{display:flex;align-items:center;gap:9px;margin-left:12px;padding-left:16px;border-left:1px solid #dbc9cf}
+#theme{position:fixed;right:4%;top:5%;border:1px solid #77537130;background:#fff9}
+p{font-size:13px;letter-spacing:1.4px;text-shadow:0 0 8px white}
+@media(max-width:700px){section{flex-direction:column;padding:6px;border-radius:23px}label{border:none;padding:4px;margin:0}button{padding:8px 9px;font-size:13px}h1{font-size:36px}footer{bottom:2%}}
+</style>
+<canvas id="scene"></canvas><canvas id="pet"></canvas>
+<header><h1>Atashi <i>✦</i></h1><small>だれもいない町</small></header><button id="theme">☾　夜色</button>
+<footer><p id="hint">移动星星带她跑　·　停下接星　·　轻点跳跃</p>
+<section><nav></nav><label>大小<input type="range" min="48" max="380" value="258" aria-label="角色大小"></label></section></footer>
+<script src="draw.js"></script><script src="app.js"></script></html>
