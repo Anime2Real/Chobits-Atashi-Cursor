@@ -1,6 +1,6 @@
 // Short, mono sound effects. Render once per device sample rate and cache
 // the resulting buffers so gestures never allocate a graph of oscillators.
-export const lengths={jump:.45,catch:1.32,pet:.38,dizzy:1.04,toss:1.3}
+export const lengths={jump:.45,catch:1.32,pet:.38,dizzy:.4,toss:1.3}
 const {PI,sin,cos,exp,min,max}=Math
 const tau=2*PI
 export function renderCue(kind,rate){
@@ -41,10 +41,8 @@ export function renderCue(kind,rate){
    tone(.002,.2,.009,.033,.016,t=>1170-490*exp(-t*69))
    break
   case 'dizzy':
-   for(const at of [0,.27,.53]){
-    const f=690-465*at
-    tone(at,.46,.028,.095,.07,t=>f*(1+.08*cos(19*t)-.48*t))
-   }
+   // A single downward wobble, with the animation continuing in silence.
+   tone(0,.4,.016,.108,.079,t=>655*(1+.085*cos(33*t)-.92*t))
    break
   case 'toss':
    glass(.012,1020,.063,.67)
