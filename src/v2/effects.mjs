@@ -59,6 +59,7 @@ export function soundSwitch(button){
 // more light onto the same point. A jump across the page starts a new path.
 const lifetime=.65
 const maxSamples=36
+const trailWidth=.5
 export class LightPath {
  constructor(){this.reset()}
  reset(){
@@ -78,7 +79,7 @@ export class LightPath {
    let step=gap-(this.carry%gap)
    for(;step<=d;step+=gap){
     const u=step/d
-    points.push({x:this.x+dx*u,y:this.y+dy*u,age:dt*(1-u),
+    points.push({tx:dx/d,ty:dy/d,x:this.x+dx*u,y:this.y+dy*u,age:dt*(1-u),
      speck:Math.random()<.43,offset:Math.random()-.5,size:Math.random()})
    }
    this.carry=gap-(step-d)
@@ -135,8 +136,12 @@ export function stardust(canvas){
    const u=p.fadeProgress,fade=1-u*u*(3-2*u)
    const r=k*(88+32*Math.sin(Math.PI*u))
    c.globalAlpha=fade*(night ? .12 : .19)
-   c.drawImage(stamp,p.x-r,p.y-r+18*k*u*u,2*r,2*r)
+   // Preserve the length of the glow along the path at every heading.
+   c.setTransform(scale*p.tx,scale*p.ty,-scale*p.ty*trailWidth,scale*p.tx*trailWidth,
+    scale*p.x,scale*(p.y+18*k*u*u))
+   c.drawImage(stamp,-r,-r,2*r,2*r)
   }
+  c.setTransform(scale,0,0,scale,0,0)
   c.globalCompositeOperation='source-over'
   if(burst)bursts.push({x,y,age:0})
   for(const b of bursts){
@@ -151,7 +156,8 @@ export function stardust(canvas){
   for(const p of path.points){
    if(!p.speck)continue
    const u=p.fadeProgress
-   glint(p.x+k*p.offset*36,p.y+k*(p.offset*155+32*u*u),
+   const offset=k*p.offset*155*trailWidth
+   glint(p.x-p.ty*offset,p.y+p.tx*offset+18*k*u*u,
     k*(6+13*p.size)*(1-u*.65),Math.sin(Math.PI*u)**.65)
   }
   for(const b of bursts){
