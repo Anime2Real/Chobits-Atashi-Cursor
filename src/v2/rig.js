@@ -144,6 +144,11 @@ export function rig(){
    }
   }
  }
+ for(const side of [-1,1]){
+  const foot=parts['Foot'+side],ankle=new T.Group()
+  ankle.add(foot)
+  pet.add(ankle)
+ }
  const pivot=new T.Vector3()
  function pose(m,y,z,angle,dy,dz){
   m.rotation.x=angle
@@ -172,17 +177,22 @@ export function rig(){
   pose(parts.Hood,176,0,lean+rest.nod,rise-5*sleep,0)
   parts.Dress.rotation.z=roll*.6
   pose(parts.Dress,165,0,lean*.65,rise,0)
+  // Fold the legs under the hem before bringing the toes forward.
+  const foldLeg=T.MathUtils.smoothstep(sit,0,.46)
+  const extend=T.MathUtils.smoothstep(sit,.22,.61)
+  const reveal=T.MathUtils.smoothstep(sit,.53,.96)
   for(const s of [-1,1]){
    const foot=parts['Foot'+s],hand=parts['Hand'+s]
    const step=feet[s===1?1:0]
    const reach=step.z*drive+s*23*air
    const kick=play*(.5+.5*s*sin(rock))
-   const pitch=-Math.atan2(reach,62)-1.26*sit-.24*kick
+   const pitch=-Math.atan2(reach,62)-1.26*foldLeg-.24*kick
    // Rotate around the sole and cancel the static stagger during the stride.
-   pose(foot,1,6+s*12,pitch,step.lift*drive+step.turnLift+air*(9+s*5)+soleOffset(foot.geometry,pitch,6+s*12),reach-s*12*(drive+air)+(114-s*12)*sit)
+   pose(foot,1,6+s*12,pitch,step.lift*drive+step.turnLift+air*(9+s*5)+soleOffset(foot.geometry,pitch,6+s*12),reach-s*12*(drive+air)+142*extend-s*12*foldLeg)
+   foot.parent.scale.y=1-.36*foldLeg*(1-reveal)
    foot.position.x=s*22*sit
    foot.position.y+=9*kick
-   pose(hand,136,38,s*swing*.4-.36*air,rise+14*hug+9*air+play*(6+5*s)*sin(rock),63*hug-4*drive-8*air)
+   pose(hand,136,38,s*swing*.4-.36*air,rise+14*hug+9*air+play*(6+5*s)*sin(rock),(63+28*extend)*hug-4*drive-8*air)
    hand.position.x=s*(10*hug-3*air-4*drive)
   }
  }}
