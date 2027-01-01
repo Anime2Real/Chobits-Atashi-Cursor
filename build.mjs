@@ -73,4 +73,11 @@ nav a{color:inherit;text-underline-offset:3px}
 }
 `
 const player=readFileSync('src/v2/music.html','utf8')
-writeFileSync('docs/index.html',html.replace('</button></section><p id="hint">',()=>'</button>'+player+'</section><p id="hint">').replace('<small>V2.4', '<small>Web V2.4').replace('</style>',css+'</style>').replace('<footer>',nav+'<footer>'))
+// Set the theme before the first paint, even while WebGL is loading.
+const page=html
+  .replace('</style>',css+'</style><body class="night">')
+  .replace('id="night" aria-pressed="false">月夜','id="night" aria-pressed="true">回到晨曦')
+  .replace('</button></section><p id="hint">',()=>'</button>'+player+'</section><p id="hint">')
+  .replace('<small>V2.4', '<small>Web V2.4')
+  .replace('<footer>',nav+'<footer>')
+writeFileSync('docs/index.html',page)

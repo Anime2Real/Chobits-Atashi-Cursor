@@ -59,7 +59,7 @@ for(let i=0;i<3;i++){
 const target={x:0,y:0,idle:0}
 let w,h,dpr,pet,last=performance.now(),clock=0,auto=true,intro=true
 const dust=$('dust'),trail=stardust(dust,desktop?trailTile:null),playSound=soundSwitch($('sound')),cues=new Cues()
-let night=false
+let night=document.body.classList.contains('night')
 $('night').onclick=()=>{
  night=!night
  document.body.classList.toggle('night',night)
