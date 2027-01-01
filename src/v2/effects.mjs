@@ -9,8 +9,8 @@ export class Cues {
  update(f,emit){
   if(!this.held&&f.hug>.88){this.held=true;emit('catch')}
   if(f.hug<.25)this.held=false
-  if(!this.airborne&&f.air>0){this.airborne=true;emit('jump')}
-  if(this.airborne&&f.air===0){this.airborne=false;emit('land')}
+  if(!this.airborne&&f.air>0)emit('jump')
+  this.airborne=f.air>0
   if(f.fx.kind!==this.kind){
    this.kind=f.fx.kind
    if(this.kind)emit(this.kind)

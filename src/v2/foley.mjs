@@ -1,6 +1,6 @@
 // Short, mono sound effects. Render once per device sample rate and cache
 // the resulting buffers so gestures never allocate a graph of oscillators.
-export const lengths={jump:.45,land:.34,catch:1.32,pet:.86,dizzy:1.04,toss:1.3}
+export const lengths={jump:.45,catch:1.32,pet:.38,dizzy:1.04,toss:1.3}
 const {PI,sin,cos,exp,min,max}=Math
 const tau=2*PI
 export function renderCue(kind,rate){
@@ -32,17 +32,13 @@ export function renderCue(kind,rate){
    tone(.014,.36,.025,.082,.087,t=>360+260*(1-exp(-t*15)))
    tone(.018,.24,.02,.048,.014,t=>720+520*(1-exp(-t*15)))
    break
-  case 'land':
-   tone(.008,.23,.015,.058,.028,t=>302+102*exp(-t*30))
-   tone(0,.25,.012,.054,.132,t=>126+103*exp(-t*38))
-   break
   case 'catch':
    glass(.008,810,.087,1.28)
    break
   case 'pet':
-   for(const at of [0,.32]){
-    tone(at,.5,.085,.18,.085,t=>315+38*sin(t*8))
-   }
+   // One rounded bubble with a quick pitch bloom and a soft release.
+   tone(0,.37,.012,.071,.098,t=>585-245*exp(-t*69))
+   tone(.002,.2,.009,.033,.016,t=>1170-490*exp(-t*69))
    break
   case 'dizzy':
    for(const at of [0,.27,.53]){
