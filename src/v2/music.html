@@ -29,7 +29,7 @@
  const readConsent=()=>{try{return localStorage.getItem(CONSENT)}catch{return null}}
  const writeConsent=v=>{try{localStorage.setItem(CONSENT,v)}catch{}}
  const fmt=s=>{if(!Number.isFinite(s))return'--:--';return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
- let localUrl=null,mode='default',wantPlay=false,mirrorIdx=0,autoArmed=false
+ let localUrl=null,mode='default',wantPlay=false,mirrorIdx=0,autoArmed=false,playGen=0
 
  const showTime=()=>{
   if(song.duration){
@@ -58,8 +58,11 @@
   for(const t of GESTURES)window.addEventListener(t,onGesture,true)
  }
  const playSong=fromAuto=>{
+  const gen=++playGen
+  song.pause()
   if(!fromAuto)copy(music,'♫ 加载中')
-  song.play().then(()=>writeConsent('on')).catch(e=>{
+  song.play().then(()=>{if(gen===playGen)writeConsent('on')}).catch(e=>{
+   if(gen!==playGen)return
    if(fromAuto){
     wantPlay=false
     copy(music,'♫ 背景乐')
@@ -83,6 +86,7 @@
   playSong(fromAuto)
  }
  const stopOrPause=()=>{
+  playGen++
   wantPlay=false
   clearAuto()
   writeConsent('off')
@@ -102,7 +106,7 @@
  toggle.onclick=togglePlay
  music.addEventListener('click',togglePlay)
  get('choose').onclick=()=>file.click()
- get('builtin').onclick=()=>startDefault(false)
+ get('builtin').onclick=()=>{mode='local';startDefault(false)}
  file.onchange=()=>{
   const item=file.files[0]
   if(!item)return
