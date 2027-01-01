@@ -1,7 +1,7 @@
 import {localize} from './page-language.mjs'
 import './build-v1.mjs'
 import {build} from 'esbuild'
-import {readFileSync,writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs'
 
 const {version} = JSON.parse(readFileSync('package.json','utf8'))
 const result = await build({
@@ -87,4 +87,15 @@ const page=html
   .replace('</button></section><p id="hint">',()=>'</button>'+player+'</section><p id="hint">')
   .replace('<small>V2.4', '<small>Web V2.4')
   .replace('<footer>',nav+'<footer>')
-writeFileSync('docs/index.html',localize(page))
+const localized = localize(page)
+writeFileSync('docs/index.html', localized)
+mkdirSync('dist/atashi-page/assets',{recursive:true})
+mkdirSync('dist/atashi-page/audio',{recursive:true})
+let scriptIndex = 0
+const portalHtml = localized.replace(/<script>([\s\S]*?)<\/script>/g,(_,code) => {
+  writeFileSync(`dist/atashi-page/assets/script-${scriptIndex}.js`,code)
+  return `<script src="./assets/script-${scriptIndex++}.js"></script>`
+})
+if(scriptIndex !== 3) throw new Error(`Expected 3 inline scripts for portal build, got ${scriptIndex}`)
+writeFileSync('dist/atashi-page/index.html',portalHtml)
+copyFileSync('docs/audio/raison-detre.m4a','dist/atashi-page/audio/raison-detre.m4a')

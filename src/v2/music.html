@@ -22,16 +22,23 @@
  const defaultKey="Raison d'être · 田中理恵"
  const asset='gh/Anime2Real/Chobits-Atashi-Cursor@f770016c2fe2ca9d3a1cefac866226077766ca7d/docs/audio/raison-detre.m4a'
  const cdns=['https://fastly.jsdelivr.net/'+asset,'https://cdn.jsdelivr.net/'+asset,'https://gcore.jsdelivr.net/'+asset]
- const mirrors=['localhost','127.0.0.1'].includes(location.hostname)?[defaultSrc,...cdns]:[...cdns,defaultSrc]
+ const direct=!location.hostname.endsWith('github.io')
+ const mirrors=[defaultSrc,...cdns]
  const fmt=s=>{if(!Number.isFinite(s))return'--:--';return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
  let defaultUrl=null,loadingPromise=null,localUrl=null,mode='default',wantPlay=false
 
  const showTime=()=>{
   if(song.duration){
-   if(document.activeElement!==seek)seek.value=Math.round(song.currentTime/song.duration*1000)
+   if(document.activeElement!==seek&&(!wantPlay||song.readyState>=3))seek.value=Math.round(song.currentTime/song.duration*1000)
+   if(mode==='default'&&direct&&wantPlay&&song.readyState<3){
+    const end=song.buffered.length?song.buffered.end(song.buffered.length-1):0
+    time.textContent=Math.min(99,Math.floor(end/song.duration*100))+'%'
+    return
+   }
    time.textContent=fmt(song.currentTime)+' / '+fmt(song.duration)
   }
  }
+ if(direct){song.preload='auto';song.src=defaultSrc}
  const showLoading=pct=>{
   seek.disabled=true
   seek.value=Math.round(pct*10)
@@ -83,6 +90,13 @@
   mode='default'
   wantPlay=true
   copy(track,defaultKey)
+  if(direct){
+   if(song.getAttribute('src')!==defaultSrc)song.src=defaultSrc
+   seek.disabled=false
+   showTime()
+   playSong()
+   return
+  }
   if(defaultUrl||location.protocol==='file:'){
    const src=defaultUrl||defaultSrc
    if(song.src!==new URL(src,location.href).href)song.src=src
@@ -144,6 +158,8 @@
  }
  seek.oninput=()=>{if(song.duration)song.currentTime=seek.value/1000*song.duration}
  song.onloadedmetadata=()=>{if(!wantPlay||!song.paused)seek.disabled=false;if(!wantPlay||!song.paused)showTime()}
+ song.onprogress=()=>{if(direct)showTime()}
+ song.oncanplay=showTime
  song.ontimeupdate=showTime
  song.onplaying=()=>{wantPlay=false;seek.disabled=false;copy(music,'♫ 播放中');toggle.textContent='⏸';showTime()}
  song.onpause=()=>{copy(music,'♫ 背景乐');toggle.textContent='▶';showTime()}
@@ -154,7 +170,7 @@
   copy(music,'♫ 背景乐')
   toggle.textContent='▶'
  }
- setTimeout(()=>{
+ if(!direct)setTimeout(()=>{
   loadDefault().then(url=>{
    if(mode==='default'&&!song.src)song.src=url
   }).catch(()=>{})
