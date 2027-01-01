@@ -1,16 +1,16 @@
-# Atashi V3.0 RC1 · macOS 桌面候选版
+# Atashi V3.0 RC2 · macOS 桌面候选版
 
-本地候选版为 `3.0.0-rc.1+hands`（构建号 5），支持 Apple Silicon 和 macOS 14 及以上版本。沿用 Beta 2 的交互与设置。使用临时签名，未经 Apple 公证，系统可能阻止首次打开。
+macOS 候选版为 `3.0.0-rc.2`（构建号 6），支持 Apple Silicon 和 macOS 14 及以上版本。沿用 Beta 2 的交互与设置。RC2 已使用 Developer ID 签名并通过 Apple 公证。
 
-[当前公开下载仍为 Beta 1](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-beta.1)。以下校验命令仅适用于本地 RC1。将 ZIP 和同名的 .sha256 文件放在同一目录后运行
+[下载 macOS RC2 和校验文件](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2)。将 ZIP 和同名的 .sha256 文件放在同一目录后运行
 
 ```sh
-shasum -a 256 -c Atashi-v3.0.0-rc.1+hands-macOS-arm64.zip.sha256
+shasum -a 256 -c Atashi-v3.0.0-rc.2-macOS-arm64.zip.sha256
 ```
 
 退出旧版后，解压并将 Atashi 拖入「应用程序」再打开。菜单栏的星形图标可显示当前版本。
 
-## 相比公开版的变化
+## 桌面版功能
 
 - 构建 5 调细了手部描边，减少小尺寸下手掌被轮廓遮挡的情况。
 
@@ -56,7 +56,7 @@ GitHub Actions 的 Sign Atashi for macOS 工作流在 main 上修改 desktop/Inf
 
 应用通过 AppKit 读取指针位置和左键状态，向本机 WKWebView 发送坐标和按键状态。应用内包含角色、Three.js 和所有音效，不读取键盘或截取屏幕。全屏检测使用系统窗口列表中的进程标识、层级和边界，不保存或上传窗口信息。隐藏时暂停采样。切换显示器时窗口跟随指针所在的屏幕。
 
-预览包使用本机临时签名，尚未做 Developer ID 签名和公证。运行自检会短暂显示透明窗口，使用模拟坐标检查跟随、透明度和菜单操作，然后自动退出。自检只对应用自身的渲染视图取样。
+运行自检会短暂显示透明窗口，使用模拟坐标检查跟随、透明度和菜单操作，然后自动退出。自检只对应用自身的渲染视图取样。
 
 ## 帧率与恢复
 

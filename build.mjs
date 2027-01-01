@@ -19,24 +19,25 @@ const html = readFileSync('src/v2/index.html','utf8')
 writeFileSync('dist/Atashi-v'+version+'.html',html)
 // Keep release links out of the standalone HTML and desktop builds.
 const releases = 'https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases'
+const macRelease='v3.0.0-rc.2'
 const preview='v3.0.0-preview.2'
 const packages=[
-  ['macOS','Apple Silicon','Atashi-v3.0.0-rc.1-colors-macOS-arm64.zip'],
-  ['Windows','x64 · ZIP',`Atashi-${preview}-Windows-x64.zip`],
-  ['Ubuntu','amd64 · DEB',`Atashi-${preview}-Ubuntu-amd64.deb`]
+  ['macOS','Apple Silicon',macRelease,`Atashi-${macRelease}-macOS-arm64.zip`],
+  ['Windows','x64 · ZIP',preview,`Atashi-${preview}-Windows-x64.zip`],
+  ['Ubuntu','amd64 · DEB',preview,`Atashi-${preview}-Ubuntu-amd64.deb`]
 ]
 const nav = `<nav aria-label="桌面版下载" class="downloads">
-  <div class="caption"><strong>桌面版下载</strong><span>预览版</span></div>
-  <div class="packages">${packages.map(([os,arch,file])=>`
-    <a class="download" href="${releases}/download/${preview}/${file}" aria-describedby="requirements">
+  <div class="caption"><strong>桌面版下载</strong><span>macOS 3.0 RC2</span></div>
+  <div class="packages">${packages.map(([os,arch,tag,file])=>`
+    <a class="download" href="${releases}/download/${tag}/${file}" aria-describedby="requirements">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
       </svg>
       <b>${os}</b><span>${arch}</span>
     </a>`).join('')}
   </div>
-  <div id="requirements">macOS 14+ · 未公证 · Windows 未签名</div>
-  <a class="guide" href="${releases}/tag/${preview}">安装说明与校验 ↗</a>
+  <div id="requirements">macOS 14+ · 已签名并通过 Apple 公证<br>Windows / Ubuntu · 预览版 2 · 未签名，未经实机测试</div>
+  <a class="guide" href="${releases}/tag/${macRelease}">安装说明与校验 ↗</a>
   <a class="guide" href="${releases}">全部版本 ↗</a>
 </nav>`
 const css = `
@@ -58,13 +59,13 @@ const css = `
 .download{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:3px 5px;min-width:110px;padding:10px 12px;border-radius:17px;background:#793959;color:white;text-decoration:none;font-size:14px;box-shadow:0 4px 12px #44234024}
 .download span{grid-column:1/-1;text-align:center;font-size:11px}
 .download:hover{background:#602945}
-#requirements{margin:9px 0 3px}
+#requirements{margin:9px 0 3px;line-height:1.55}
 .guide{display:inline-block;padding:4px 0;margin-right:12px;color:inherit;text-underline-offset:3px}
 .night .downloads{color:#fff6de}
 .night .download{background:#ffe3aa;color:#482549}
 .night .download:hover{background:#fff1ce}
 @media(max-width:800px),(max-height:560px){
-  .downloads{font-size:11px}
+  .downloads{font-size:11px;max-width:92vw}
   .packages{gap:4px}
   .download{min-width:0;flex:1;font-size:12px;padding:7px 6px;gap:1px 3px;border-radius:13px}
   .download svg{width:13px}

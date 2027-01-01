@@ -4,9 +4,9 @@
 
 移动鼠标，Atashi 就会追着星星跑。停下来，她会抱住星星，在你身旁慢慢睡着。
 
-**[在线试玩](https://anime2real.github.io/Chobits-Atashi-Cursor/)**　·　**[macOS ↓](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-rc.1-colors-macOS-arm64.zip)**　·　**[Windows ↓](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Windows-x64.zip)**　·　**[Ubuntu ↓](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Ubuntu-amd64.deb)**
+**[在线试玩](https://anime2real.github.io/Chobits-Atashi-Cursor/)**　·　**[macOS ↓](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-rc.2/Atashi-v3.0.0-rc.2-macOS-arm64.zip)**　·　**[Windows ↓](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Windows-x64.zip)**　·　**[Ubuntu ↓](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Ubuntu-amd64.deb)**
 
-[桌面预览版安装说明与 SHA-256](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-preview.2)　·　[全部版本](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
+[macOS RC2 安装与校验](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2)　·　[Windows / Ubuntu 预览版与校验](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-preview.2)　·　[全部版本](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases)
 
 ![Atashi 转身追逐拖着金色光带的星星](media/desktop.gif)
 
@@ -18,7 +18,7 @@
 
 | 版本 | 体验 | 入口 |
 | --- | --- | --- |
-| **macOS** · RC1 配色版 | Apple Silicon，macOS 14+，已通过原生自检。临时签名，未经 Apple 公证 | [ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-rc.1-colors-macOS-arm64.zip) |
+| **macOS** · 3.0 RC2 | Apple Silicon，macOS 14+，已通过原生自检。Developer ID 签名，已通过 Apple 公证 | [ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-rc.2/Atashi-v3.0.0-rc.2-macOS-arm64.zip) |
 | **Windows** · Preview 2 | x64，完整解压后运行 Atashi.exe。未签名，尚未在 Windows 实测 | [ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Windows-x64.zip) |
 | **Ubuntu** · Preview 2 | amd64，X11 桌面跟随，Wayland 窗口模式。未签名，尚未在 Ubuntu 实测 | [DEB](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-preview.2-Ubuntu-amd64.deb) |
 | **3D 网页版** · V2.4 稳定版 | 先在浏览器里体验 360° 转身、手势和月夜场景 | [试玩](https://anime2real.github.io/Chobits-Atashi-Cursor/) · [离线 HTML](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v2.4.0/Atashi-v2.4.0.html) |
@@ -27,9 +27,9 @@
 ## 让她住进 Mac 桌面
 
 > [!IMPORTANT]
-> 仅支持 **Apple Silicon（M 系列）和 macOS 14 或更高版本**。RC1 配色版使用临时签名，未经 Apple 公证，macOS 可能阻止首次打开。
+> 仅支持 **Apple Silicon（M 系列）和 macOS 14 或更高版本**。3.0 RC2 已通过 Developer ID 签名和 Apple 公证。升级前请从菜单栏退出旧版。
 
-1. [下载桌面版 ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-preview.2/Atashi-v3.0.0-rc.1-colors-macOS-arm64.zip)，解压后把 **Atashi.app** 拖到「应用程序」并打开。
+1. [下载桌面版 ZIP](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/download/v3.0.0-rc.2/Atashi-v3.0.0-rc.2-macOS-arm64.zip)，解压后把 **Atashi.app** 拖到「应用程序」并打开。
 2. 在菜单栏找到 **★**。从这里可以调整尺寸、透明度、音效和登录时启动，也可以隐藏或退出 Atashi。
 3. 试着停在一行文字上。Atashi 会抱着星星移到指针右上方。想让她离文字更远，可以在「鼠标偏移距离」中调整「竖直留白」。
 
