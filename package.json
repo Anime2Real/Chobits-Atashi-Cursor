@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test src/v2/*.test.mjs"
+    "test": "node --test src/v2/*.test.mjs",
+    "desktop": "bash desktop/build.sh"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
