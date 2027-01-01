@@ -15,6 +15,8 @@ export const messages={
  '角色颜色':['Outfit color','衣装の色'],'淡粉色':['Soft pink','淡いピンク'],'深紫色':['Deep purple','深紫'],
  '♫ 背景乐':['♫ Music','♫ BGM'],'♫ 播放中':['♫ Playing','♫ 再生中'],
  '本地背景乐':['Local music','端末の音楽'],'关闭播放器':['Close player','プレーヤーを閉じる'],
+ '背景乐':['Background music','BGM'],"Raison d'être · 田中理恵":["Raison d'être · Rie Tanaka","Raison d'être · 田中理恵"],
+ '默认曲目':['Default track','デフォルト曲'],
  '选择音频后循环播放，文件不会上传。':['Choose a track to play on repeat. It stays on your device.','選んだ曲を繰り返し再生します。ファイルはアップロードされません。'],
  '选择本地音频':['Choose audio file','音声ファイルを選ぶ'],'更换音频':['Change track','曲を変更'],
  '请点击播放按钮':['Press play to start.','再生ボタンを押してください。'],
