@@ -41,9 +41,13 @@ const nav = `<nav aria-label="桌面版下载" class="downloads">
 </nav>`
 const css = `
 #player{position:fixed;inset:auto 0 min(24vh,170px);margin:0 auto;width:min(340px,94vw);max-height:75dvh;padding:16px 18px;border:1px solid white;border-radius:20px;background:#fffcf8;color:#603950;box-shadow:0 12px 44px #36234435;text-align:left;pointer-events:auto}
-#player button[aria-label]{float:right;font-size:20px;padding:0 8px}
+#player #close{float:right;font-size:20px;padding:0 8px}
 #track{margin:14px 0;font-size:13px;overflow-wrap:anywhere}
-#song:not([hidden]){display:block;width:100%;height:42px;margin-bottom:12px}
+#bar{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+#player #toggle{flex:none;width:38px;height:38px;padding:0;border-radius:50%;background:#793959;color:#fff;font-size:15px;display:inline-flex;align-items:center;justify-content:center}
+#player #toggle:hover{background:#602945}
+#player #seek{flex:1;width:auto;margin:0;accent-color:#793959}
+#time{flex:none;font:12px ui-monospace,monospace;color:#855573;min-width:86px;text-align:right}
 #player #choose{background:#793959;color:#fff}
 #player #builtin{margin-left:6px;background:#f4e6ef}
 .credit{margin-top:12px;font-size:11px}.credit a{color:#855573;text-underline-offset:3px}

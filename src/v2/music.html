@@ -1,8 +1,13 @@
 <button id="music" popovertarget="player">♫ 背景乐</button>
 <div id="player" popover>
-  <strong>背景乐</strong><button popovertarget="player" popovertargetaction="hide" aria-label="关闭播放器">×</button>
+  <strong>背景乐</strong><button id="close" popovertarget="player" popovertargetaction="hide" aria-label="关闭播放器">×</button>
   <div id="track" role="status">Raison d'être · 田中理恵</div>
-  <audio id="song" loop controls preload="metadata" src="./audio/raison-detre.m4a"></audio>
+  <div id="bar">
+    <button id="toggle" aria-label="播放">▶</button>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="进度" disabled>
+    <span id="time">--:--</span>
+  </div>
+  <audio id="song" loop hidden></audio>
   <input type="file" id="audioFile" accept="audio/*" hidden>
   <button id="choose">选择本地音频</button>
   <button id="builtin">默认曲目</button>
@@ -12,45 +17,147 @@
 (()=>{
  const copy=(node,key)=>window.atashiCopy(node,key)
  const get=id=>document.getElementById(id)
- const song=get('song'),file=get('audioFile'),track=get('track'),music=get('music')
- const defaultSrc=song.getAttribute('src')
+ const song=get('song'),file=get('audioFile'),track=get('track'),music=get('music'),toggle=get('toggle'),seek=get('seek'),time=get('time')
+ const defaultSrc='./audio/raison-detre.m4a'
  const defaultKey="Raison d'être · 田中理恵"
- let url
- const play=()=>song.play().catch(e=>{
+ const asset='gh/Anime2Real/Chobits-Atashi-Cursor@f770016c2fe2ca9d3a1cefac866226077766ca7d/docs/audio/raison-detre.m4a'
+ const cdns=['https://fastly.jsdelivr.net/'+asset,'https://cdn.jsdelivr.net/'+asset,'https://gcore.jsdelivr.net/'+asset]
+ const mirrors=['localhost','127.0.0.1'].includes(location.hostname)?[defaultSrc,...cdns]:[...cdns,defaultSrc]
+ const fmt=s=>{if(!Number.isFinite(s))return'--:--';return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
+ let defaultUrl=null,loadingPromise=null,localUrl=null,mode='default',wantPlay=false
+
+ const showTime=()=>{
+  if(song.duration){
+   if(document.activeElement!==seek)seek.value=Math.round(song.currentTime/song.duration*1000)
+   time.textContent=fmt(song.currentTime)+' / '+fmt(song.duration)
+  }
+ }
+ const showLoading=pct=>{
+  seek.disabled=true
+  seek.value=Math.round(pct*10)
+  time.textContent=Math.floor(pct*100)+'%'
+  if(wantPlay)copy(music,'♫ 加载中')
+ }
+ const fetchBlob=url=>new Promise((resolve,reject)=>{
+  const c=new AbortController()
+  let last=Date.now(),bytes=0,total=0
+  const timer=setInterval(()=>{if(Date.now()-last>8000)c.abort()},1000)
+  ;(async()=>{
+   const res=await fetch(url,{signal:c.signal})
+   if(!res.ok||!res.body)throw new Error('http '+res.status)
+   total=Number(res.headers.get('content-length'))||0
+   last=Date.now()
+   const reader=res.body.getReader(),chunks=[]
+   while(true){
+    const {done,value}=await reader.read()
+    if(done)break
+    last=Date.now()
+    chunks.push(value)
+    bytes+=value.byteLength
+    if(wantPlay&&mode==='default'&&total)showLoading(Math.min(.99,bytes/total))
+   }
+   if(!bytes||(total&&bytes!==total))throw new Error('incomplete')
+   return new Blob(chunks,{type:'audio/mp4'})
+  })().then(b=>{clearInterval(timer);resolve(b)},e=>{clearInterval(timer);reject(e)})
+ })
+ const loadDefault=()=>{
+  if(location.protocol==='file:')return Promise.resolve(defaultSrc)
+  if(defaultUrl)return Promise.resolve(defaultUrl)
+  if(loadingPromise)return loadingPromise
+  loadingPromise=(async()=>{
+   for(const url of mirrors){
+    try{
+     const blob=await fetchBlob(url)
+     defaultUrl=URL.createObjectURL(blob)
+     return defaultUrl
+    }catch{}
+   }
+   throw new Error('all mirrors failed')
+  })().catch(e=>{loadingPromise=null;throw e})
+  return loadingPromise
+ }
+ const playSong=()=>song.play().catch(e=>{
   if(e.name==='NotAllowedError')copy(track,'请点击播放按钮')
  })
- get('music').addEventListener('click',()=>{
-  if(song.paused)play()
-  else song.pause()
- })
- get('choose').onclick=()=>file.click()
- get('builtin').onclick=()=>{
-  song.pause()
-  if(url){URL.revokeObjectURL(url);url=null}
-  song.src=defaultSrc
-  song.hidden=false
+ const startDefault=()=>{
+  mode='default'
+  wantPlay=true
   copy(track,defaultKey)
-  play()
+  if(defaultUrl||location.protocol==='file:'){
+   const src=defaultUrl||defaultSrc
+   if(song.src!==new URL(src,location.href).href)song.src=src
+   playSong()
+   return
+  }
+  showLoading(0)
+  loadDefault().then(url=>{
+   if(mode!=='default')return
+   song.src=url
+   if(wantPlay)playSong()
+   else{seek.disabled=false;showTime()}
+  }).catch(()=>{
+   if(mode!=='default')return
+   wantPlay=false
+   copy(track,'音乐加载失败，请点击重试')
+   copy(music,'♫ 背景乐')
+   seek.disabled=false
+   showTime()
+   toggle.textContent='▶'
+  })
  }
- file.onchange=async()=>{
+ const stopOrPause=()=>{
+  wantPlay=false
+  song.pause()
+  if(!defaultUrl&&loadingPromise&&mode==='default'){
+   seek.disabled=false
+   showTime()
+  }
+  copy(music,'♫ 背景乐')
+  toggle.textContent='▶'
+ }
+ const togglePlay=()=>{
+  if(wantPlay||!song.paused)stopOrPause()
+  else if(mode==='local'){wantPlay=true;playSong()}
+  else startDefault()
+ }
+ toggle.onclick=togglePlay
+ get('music').addEventListener('click',togglePlay)
+ get('choose').onclick=()=>file.click()
+ get('builtin').onclick=startDefault
+ file.onchange=()=>{
   const item=file.files[0]
   if(!item)return
   file.value=''
   song.pause()
-  if(url)URL.revokeObjectURL(url)
-  url=URL.createObjectURL(item)
-  song.src=url
-  song.hidden=false
+  if(localUrl)URL.revokeObjectURL(localUrl)
+  localUrl=URL.createObjectURL(item)
+  mode='local'
+  wantPlay=true
+  song.src=localUrl
+  seek.disabled=false
+  seek.value=0
+  time.textContent='0:00 / --:--'
   delete track.dataset.copy
   track.textContent=item.name
   copy(get('choose'),'更换音频')
-  play()
+  playSong()
  }
- song.onplaying=()=>copy(music,'♫ 播放中')
- song.onpause=()=>copy(music,'♫ 背景乐')
+ seek.oninput=()=>{if(song.duration)song.currentTime=seek.value/1000*song.duration}
+ song.onloadedmetadata=()=>{if(!wantPlay||!song.paused)seek.disabled=false;if(!wantPlay||!song.paused)showTime()}
+ song.ontimeupdate=showTime
+ song.onplaying=()=>{wantPlay=false;seek.disabled=false;copy(music,'♫ 播放中');toggle.textContent='⏸';showTime()}
+ song.onpause=()=>{copy(music,'♫ 背景乐');toggle.textContent='▶';showTime()}
  song.onerror=()=>{
+  if(mode==='default')return
+  wantPlay=false
   copy(track,'无法播放此文件，请更换音频。')
   copy(music,'♫ 背景乐')
+  toggle.textContent='▶'
  }
+ setTimeout(()=>{
+  loadDefault().then(url=>{
+   if(mode==='default'&&!song.src)song.src=url
+  }).catch(()=>{})
+ },1200)
 })()
 </script>

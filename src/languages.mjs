@@ -17,6 +17,8 @@ export const messages={
  '本地背景乐':['Local music','端末の音楽'],'关闭播放器':['Close player','プレーヤーを閉じる'],
  '背景乐':['Background music','BGM'],"Raison d'être · 田中理恵":["Raison d'être · Rie Tanaka","Raison d'être · 田中理恵"],
  '默认曲目':['Default track','デフォルト曲'],
+ '♫ 加载中':['♫ Loading','♫ 読み込み中'],'播放':['Play','再生'],'进度':['Seek','再生位置'],
+ '音乐加载失败，请点击重试':['Music failed to load. Click to retry.','読み込みに失敗しました。クリックで再試行'],
  '选择音频后循环播放，文件不会上传。':['Choose a track to play on repeat. It stays on your device.','選んだ曲を繰り返し再生します。ファイルはアップロードされません。'],
  '选择本地音频':['Choose audio file','音声ファイルを選ぶ'],'更换音频':['Change track','曲を変更'],
  '请点击播放按钮':['Press play to start.','再生ボタンを押してください。'],
