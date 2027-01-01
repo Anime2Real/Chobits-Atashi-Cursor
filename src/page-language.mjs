@@ -10,7 +10,7 @@ function bind(element,property,key){
  bindings.push(()=>{element[property]=translate(key,lang)})
 }
 // Preserve icons, version badges and range inputs inside translated elements.
-for(const node of document.querySelectorAll('header small,button,nav a,#requirements,label,#player strong,#track,#hint')){
+for(const node of document.querySelectorAll('header small,button,nav a,.caption strong,.caption span,#requirements,label,#player strong,#track,#hint')){
  for(const child of node.childNodes){
   if(child.nodeType===Node.TEXT_NODE&&Object.hasOwn(messages,child.data.trim()))bind(child,'data',child.data.trim())
  }
@@ -21,8 +21,6 @@ function refresh(){
  document.documentElement.lang=lang
  document.title=title+' · '+translate(subtitle,lang)
  picker.value=lang
- const classic=document.querySelector('.versions a[href^="./v1/"]')
- if(classic)classic.href='./v1/index.html?lang='+lang
  for(const render of bindings)render()
  for(const node of document.querySelectorAll('[data-copy]'))node.textContent=translate(node.dataset.copy,lang)
 }

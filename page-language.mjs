@@ -25,16 +25,10 @@ export function localize(html,classic=false){
  aside{display:flex;align-items:center}
  @media(max-width:640px),(max-height:560px){
    #language{position:fixed;top:calc(2% + 46px);right:4%}
-   .versions{top:calc(2% + 84px)}
    header small{letter-spacing:.5px}
    html:lang(en) header small{letter-spacing:0;font-size:10px}
-   #requirements{max-width:62vw}
-   .mac{max-width:65vw}
-   .download{white-space:nowrap}
-   .versions a{font-size:11px;padding:6px 8px}
  }
- @media(max-width:380px){html:lang(ja) header small{font-size:10px;letter-spacing:0}#requirements{font-size:10px}.download{font-size:11px;gap:3px;padding:8px}.download svg{width:14px}}
- @media(max-height:560px) and (min-width:660px){.versions{flex-direction:column}}
+ @media(max-width:380px){html:lang(ja) header small{font-size:10px;letter-spacing:0}#requirements{font-size:10px}}
  `
  const anchor=classic?'<footer>':'</aside>'
  return html.replace('</style>',style+layout+'</style>')

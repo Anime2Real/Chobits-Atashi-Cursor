@@ -74,7 +74,7 @@ function background(){
  c.clearRect(0,0,w,h)
  if(night){
   const r=Math.min(w,h)*.064
-  const download=document.querySelector('nav.mac')
+  const download=document.querySelector('nav.downloads')
   const x=download&&w>640?w*.72:w*.24
   const y=download&&w<=640?Math.max(h*.24,download.getBoundingClientRect().bottom+r+10):h*.24
   c.save()

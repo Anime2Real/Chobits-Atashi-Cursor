@@ -19,21 +19,25 @@ const html = readFileSync('src/v2/index.html','utf8')
 writeFileSync('dist/Atashi-v'+version+'.html',html)
 // Keep release links out of the standalone HTML and desktop builds.
 const releases = 'https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases'
-const macVersion = '3.0.0-beta.1'
-const download = `${releases}/download/v${macVersion}/Atashi-v${macVersion}-macOS-arm64.zip`
-const nav = `<nav aria-label="Mac 桌面版" class="mac">
-  <a class="download" href="${download}" aria-describedby="requirements">
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
-    </svg>
-    下载 Mac 桌面版 <span>V3.0 Beta 1</span>
-  </a>
-  <div id="requirements">Apple Silicon · macOS 14+ · 未公证</div>
-  <a class="guide" href="${releases}/tag/v${macVersion}">安装说明与校验 ↗</a>
-</nav>
-<nav aria-label="其他版本" class="versions">
-  <a href="./v1/">二维版</a>
-  <a href="${releases}">全部版本 ↗</a>
+const preview='v3.0.0-preview.2'
+const packages=[
+  ['macOS','Apple Silicon','Atashi-v3.0.0-rc.1-colors-macOS-arm64.zip'],
+  ['Windows','x64 · ZIP',`Atashi-${preview}-Windows-x64.zip`],
+  ['Ubuntu','amd64 · DEB',`Atashi-${preview}-Ubuntu-amd64.deb`]
+]
+const nav = `<nav aria-label="桌面版下载" class="downloads">
+  <div class="caption"><strong>桌面版下载</strong><span>预览版</span></div>
+  <div class="packages">${packages.map(([os,arch,file])=>`
+    <a class="download" href="${releases}/download/${preview}/${file}" aria-describedby="requirements">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+      </svg>
+      <b>${os}</b><span>${arch}</span>
+    </a>`).join('')}
+  </div>
+  <div id="requirements">macOS 14+ · 未公证 · Windows 未签名</div>
+  <a class="guide" href="${releases}/tag/${preview}">安装说明与校验 ↗</a>
+  <a class="guide" href="${releases}">全部版本 ↗</a>
 </nav>`
 const css = `
 #player{position:fixed;inset:auto 0 min(24vh,170px);margin:0 auto;width:min(340px,94vw);max-height:75dvh;padding:16px 18px;border:1px solid white;border-radius:20px;background:#fffcf8;color:#603950;box-shadow:0 12px 44px #36234435;text-align:left;pointer-events:auto}
@@ -41,36 +45,32 @@ const css = `
 #track{margin:14px 0;font-size:13px;overflow-wrap:anywhere}
 #song:not([hidden]){display:block;width:100%;height:42px;margin-bottom:12px}
 #player #choose{background:#793959;color:#fff}
-nav{position:fixed;z-index:3;font-size:12px}
-nav a{color:inherit;text-underline-offset:3px}
-.mac{left:4%;top:calc(5% + 88px)}
-.download{display:inline-flex;align-items:center;gap:9px;border-radius:28px;padding:12px 14px 12px 18px;background:#793959;color:white;text-decoration:none;font-size:15px;font-weight:650;box-shadow:0 5px 16px #66334f30}
-.download span{background:#ffffff26;font:600 11px system-ui;padding:4px 8px;border-radius:14px}
+.downloads{position:fixed;z-index:3;font-size:12px;left:4%;top:calc(5% + 86px)}
+.caption{display:flex;align-items:center;gap:9px;margin-bottom:9px;font-size:14px}
+.caption span{border:1px solid currentColor;border-radius:20px;font-size:11px;padding:1px 7px}
+.packages{display:flex;gap:6px}
+.download{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:3px 5px;min-width:110px;padding:10px 12px;border-radius:17px;background:#793959;color:white;text-decoration:none;font-size:14px;box-shadow:0 4px 12px #44234024}
+.download span{grid-column:1/-1;text-align:center;font-size:11px}
 .download:hover{background:#602945}
-#requirements{margin:10px 0 5px}
-.guide{display:inline-block;padding:3px 0}
-.night .mac{color:#fff6de}
+#requirements{margin:9px 0 3px}
+.guide{display:inline-block;padding:4px 0;margin-right:12px;color:inherit;text-underline-offset:3px}
+.night .downloads{color:#fff6de}
 .night .download{background:#ffe3aa;color:#482549}
 .night .download:hover{background:#fff1ce}
-.night .download span{background:#70355018}
-.versions{top:calc(5% + 52px);right:4%;display:flex;gap:5px}
-.versions a{background:#fffcf8ed;text-decoration:none;padding:8px 12px;border-radius:22px}
-.versions a:hover{background:#fae6ef}
-@media(max-width:640px),(max-height:560px){
-  .mac{top:calc(3% + 66px);font-size:11px}
-  .download{padding:8px 10px;gap:5px;font-size:13px}
-  .download span{font-size:10px;padding:3px 6px}
+@media(max-width:800px),(max-height:560px){
+  .downloads{font-size:11px}
+  .packages{gap:4px}
+  .download{min-width:0;flex:1;font-size:12px;padding:7px 6px;gap:1px 3px;border-radius:13px}
+  .download svg{width:13px}
+  .download span{font-size:10px}
+  .caption{font-size:12px;margin-bottom:5px}
   #requirements{margin:5px 0 0}
-  .versions{top:calc(2% + 45px);flex-direction:column;align-items:end;gap:3px}
-  .versions a{padding:6px 9px}
 }
-@media(max-width:350px){
-  .download{font-size:12px;padding:8px;gap:3px}
-  .versions a{padding:6px}
+@media(max-width:640px){
+  .downloads{top:calc(3% + 73px);width:min(92%,350px)}
 }
-@media(max-height:560px) and (min-width:660px){
-  .mac{top:2%;left:50%;transform:translateX(-50%);text-align:center}
-  .versions{flex-direction:row}
+@media(max-height:560px) and (min-width:641px){
+  .downloads{top:calc(2% + 62px)}
 }
 `
 const player=readFileSync('src/v2/music.html','utf8')
