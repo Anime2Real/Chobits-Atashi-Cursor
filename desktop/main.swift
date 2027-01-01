@@ -57,7 +57,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             audio = defaults.bool(forKey:"audio")
         }
         status.button?.image = NSImage(systemSymbolName:"star.fill",accessibilityDescription:"Atashi")
-        status.button?.toolTip = "Atashi · V3.0"
+        status.button?.toolTip = "Atashi · v\(release)"
         menu()
         panel.alphaValue=CGFloat(companion.opacity)/100
         panel.level = .floating

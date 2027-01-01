@@ -1,14 +1,16 @@
-# Atashi V3.0 Beta 2 · macOS 桌面预览版
+# Atashi V3.0 RC1 · macOS 桌面候选版
 
-[下载已发布的 Beta 1](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-beta.1)，需要 macOS 14 或更高版本。此包使用临时签名，未经 Apple 公证，系统可能阻止首次打开。可以将 ZIP 和同名 .sha256 文件放在同一目录，运行以下命令核对下载内容。
+本地候选版为 `3.0.0-rc.1`（构建号 4），支持 Apple Silicon 和 macOS 14 及以上版本。沿用 Beta 2 的交互与设置。使用临时签名，未经 Apple 公证，系统可能阻止首次打开。
+
+[当前公开下载仍为 Beta 1](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-beta.1)。以下校验命令仅适用于本地 RC1。将 ZIP 和同名的 .sha256 文件放在同一目录后运行
 
 ```sh
-shasum -a 256 -c Atashi-v3.0.0-beta.1-macOS-arm64.zip.sha256
+shasum -a 256 -c Atashi-v3.0.0-rc.1-macOS-arm64.zip.sha256
 ```
 
-确认来源后解压，将 Atashi 拖入「应用程序」并打开。应用在菜单栏显示星形图标。
+退出旧版后，解压并将 Atashi 拖入「应用程序」再打开。菜单栏的星形图标可显示当前版本。
 
-## Beta 2 本地预览
+## 相比公开版的变化
 
 - 可在星形菜单开启「滚轮抛星」，默认关闭。上下滚动滚轮或在触控板上双指上下滑动时触发，当前应用仍会滚动。连续滚动只触发一次，忽略惯性、横向滚动、带修饰键的滚动及拖动。应用只在开启且角色运行时监听滚动事件，不保存或上传滚动数据。
 - 「暂时隐藏」支持 15 分钟或 1 小时，手动显示会取消计时。「角色大小」子菜单显示当前尺寸。
@@ -25,7 +27,7 @@ shasum -a 256 -c Atashi-v3.0.0-beta.1-macOS-arm64.zip.sha256
 npm ci
 npm test
 npm run desktop
-dist/Atashi.app/Contents/MacOS/Atashi --check
+bash desktop/verify.sh
 open dist/Atashi.app
 ```
 
