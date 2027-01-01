@@ -111,7 +111,7 @@ extension Desktop {
         }
     }
 
-    @objc func refreshDisplay() {companion.nextCheck=0;previous=nil}
+    @objc func refreshDisplay() {resetPointer();companion.nextCheck=0;previous=nil}
 
     func updateCompanion(_ point:NSPoint, now:Double, crossed:Bool) {
         let frame=panel.frame
@@ -129,5 +129,91 @@ extension Desktop {
         if crossed || companion.dimmed {resetPointer()}
         let alpha=companion.alpha(now:now,current:panel.alphaValue,crossed:crossed)
         if panel.alphaValue != alpha {panel.alphaValue=alpha}
+    }
+}
+
+// One toss per vertical gesture or wheel burst, never during momentum.
+struct ScrollToss {
+    private var last = -Double.infinity
+    private var fired = -Double.infinity
+
+    mutating func direction(time:Double, x:Double, y:Double, began:Bool, momentum:Bool) -> Int? {
+        // Some trackpads begin with a zero-delta phase marker.
+        if x==0 && y==0 {
+            if began {last = -Double.infinity}
+            return nil
+        }
+        let fresh = began || time-last>0.28
+        last=time
+        guard fresh, !momentum, abs(y)>abs(x), time-fired>1.05 else {return nil}
+        fired=time
+        return y>0 ? -1 : 1
+    }
+}
+
+extension Desktop {
+    func updateWheel() {
+        guard wheelToss && ready && !paused && !testing else {
+            if let monitor=wheelMonitor {NSEvent.removeMonitor(monitor);wheelMonitor=nil}
+            return
+        }
+        guard wheelMonitor==nil else {return}
+        wheelMonitor=NSEvent.addGlobalMonitorForEvents(matching:.scrollWheel) { [weak self] e in
+            guard let self, self.ready, self.wheelToss, !self.paused, !self.trackingMenu,
+                  !self.companion.dimmed, NSEvent.pressedMouseButtons==0,
+                  e.modifierFlags.intersection([.control,.command,.option,.shift]).isEmpty,
+                  let dir=self.scroll.direction(time:e.timestamp,x:e.scrollingDeltaX,y:e.scrollingDeltaY,
+                      began:e.phase.contains(.began),momentum:!e.momentumPhase.isEmpty) else {return}
+            self.resetPointer()
+            self.view.evaluateJavaScript("window.atashi.action('wheel',\(dir))")
+        }
+    }
+
+    func setHidden(_ value:Bool, seconds:TimeInterval?=nil) {
+        revealTimer?.invalidate()
+        revealTimer=nil
+        hidden=value
+        if hidden { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
+        if let seconds {
+            let timer=Timer(fire:Date().addingTimeInterval(seconds),interval:0,repeats:false) { [weak self] _ in
+                self?.setHidden(false)
+                self?.configure()
+                self?.menu()
+            }
+            RunLoop.main.add(timer,forMode:.common)
+            revealTimer=timer
+        }
+        updateTimer()
+    }
+
+    func resetSettings() {
+        resetPointer()
+        height=Self.defaultHeight
+        distance=48
+        verticalGap=24
+        clickJump=true
+        replaceCursor=true
+        trail=true
+        audio=false
+        wheelToss=false
+        companion.opacity=100
+        companion.avoidEdges=true
+        companion.hideFullscreen=true
+        refreshDisplay()
+    }
+
+    func showInfo() {
+        let alert=NSAlert()
+        alert.messageText="Atashi · v"+release
+        alert.informativeText="《Chobits》非官方同人作品，角色相关权利归原权利人所有。\n\n移动鼠标追星，轻晃抚摸。点击会穿透角色。可选的滚轮抛星不会拦截滚动。\n\n指针和滚动数据仅在本机处理。"
+        alert.addButton(withTitle:"好")
+        alert.addButton(withTitle:"项目主页")
+        if alert.runModal() == .alertSecondButtonReturn {openProject("")}
+    }
+
+    func openProject(_ path:String) {
+        if let url=URL(string:"https://github.com/Anime2Real/Chobits-Atashi-Cursor"+path) {
+            NSWorkspace.shared.open(url)
+        }
     }
 }

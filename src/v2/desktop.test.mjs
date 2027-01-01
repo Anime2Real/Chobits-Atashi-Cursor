@@ -165,8 +165,10 @@ test('desktop frame limits follow the settled pose and yield to interaction',()=
  assert.equal(fps(),60)
  pet.rest.seat=1
  assert.equal(fps(),20)
- pet.rest.sleep=1
+ pet.rest.sleep=.99
  assert.equal(fps(),12)
+ pet.rest.sleep=1
+ assert.equal(fps(),6)
  pet.fx.kind='toss'
  assert.equal(fps(),60)
  pet.fx.kind=''
@@ -230,4 +232,31 @@ test('distant stars and the in-hand sprite alternate without reallocating the st
  draw(1280,720,0,0,184/340)
  assert.equal(sizes.length,2)
  assert.equal(camera.right-camera.left,sizes[1][0])
+})
+
+test('wheel wakes the pet and tosses in either direction without interrupting gestures',()=>{
+ globalThis.window={}
+ const events=[]
+ const pet={fx:{kind:'',start(kind,dir){this.kind=kind;events.push([kind,dir])}}}
+ const target={}
+ connect({getPet:()=>pet,target,size:{value:112},dust:{},reset(){},sample(){},wake(){events.push('wake')}})
+ const api=window.atashi
+ api.action('wheel')
+ assert.deepEqual(events,[])
+ api.move(300,400,false,true)
+ api.action('wheel',-1)
+ api.action('wheel',1)
+ assert.deepEqual(events,['wake','wake',['toss',-1]])
+ pet.fx.kind=''
+ api.move(300,400,true,false)
+ api.move(330,400,true,false)
+ api.action('wheel',1)
+ assert.equal(pet.fx.kind,'')
+ api.move(330,400,false,false)
+ api.action('wheel',1)
+ assert.deepEqual(events.at(-1),['toss',1])
+ pet.fx.kind=''
+ api.configure(112,true,false,true)
+ api.action('wheel')
+ assert.equal(pet.fx.kind,'')
 })

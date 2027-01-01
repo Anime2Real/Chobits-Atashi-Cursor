@@ -3,7 +3,7 @@ export function desktopFPS(pet,target){
  if(target.drag||target.idle<1.5||pet.hug<.99||pet.jump<.9||pet.pendingJump||pet.fx.kind)return 60
  const {seat,sleep}=pet.rest
  if(seat>0&&seat<1)return 60
- return sleep>.97?12:seat===1?20:30
+ return sleep>.999?6:sleep>.97?12:seat===1?20:30
 }
 
 // Keep the simulation and gesture recognizer in raw pointer coordinates.
@@ -119,11 +119,13 @@ export function connect({sample,target,size,getPet,sound,dust,reset,wake=()=>{}}
     start=null
    }
   },
-  action(name){
+  action(name,direction=1){
+   if(name==='wheel'&&(config.paused||target.drag||start||!initialized||getPet().fx.kind))return
+   if(name==='wheel')name='toss'
    wake()
    const pet=getPet()
    if(name==='jump')pet.requestJump()
-   else pet.fx.start(name)
+   else pet.fx.start(name,direction)
   },
   inspect(){
    const {x,y,hug,air,fx}=getPet()

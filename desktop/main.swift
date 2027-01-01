@@ -22,6 +22,11 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     let pointer = Pointer()
     var replaceCursor = true, trackingMenu = false, sawCoverage = false
     var coveredAt = -Double.infinity, movedAt = -Double.infinity
+    let release = Bundle.main.object(forInfoDictionaryKey:"AtashiRelease") as? String ?? "3.0"
+    var wheelMonitor: Any?
+    var scroll = ScrollToss()
+    var revealTimer: Timer?
+    var wheelToss = false
     var clickJump = true
     var distance = 48
     var verticalGap = 24
@@ -43,6 +48,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             companion.load(defaults)
             defaults.register(defaults: ["clickJump":true,"height":Self.defaultHeight,"trail":true,"distance":48,"replaceCursor":true])
             replaceCursor = defaults.bool(forKey:"replaceCursor")
+            wheelToss = defaults.bool(forKey:"wheelToss")
             clickJump = defaults.bool(forKey:"clickJump")
             distance = defaults.integer(forKey:"distance")
             verticalGap = defaults.object(forKey:"verticalGap") as? Int ?? (distance == 0 ? 0 : 24)
@@ -90,25 +96,35 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     func menu() {
         let m = NSMenu()
         m.delegate=self
-        func item(_ title:String,_ key:String,_ checked:Bool=false) {
-            let i = m.addItem(withTitle:title,action:#selector(selectItem(_:)),keyEquivalent:"")
+        func item(_ title:String,_ key:String,_ checked:Bool=false,in parent:NSMenu?=nil) {
+            let i = (parent ?? m).addItem(withTitle:title,action:#selector(selectItem(_:)),keyEquivalent:"")
             i.target = self
             i.representedObject = key
             i.state = checked ? .on : .off
             if key=="quit" { i.keyEquivalent="q" }
         }
-        let release = Bundle.main.object(forInfoDictionaryKey:"AtashiRelease") as? String ?? "3.0"
         m.addItem(withTitle:"Atashi   ·   v\(release)",action:nil,keyEquivalent:"")
         if !ready { m.addItem(withTitle:message,action:nil,keyEquivalent:"") }
         m.addItem(.separator())
         if !ready && failures>2 {item("重新加载角色","retry")}
         item(hidden ? "显示 Atashi" : "隐藏 Atashi","toggle")
+        if !hidden {
+            let pause=NSMenu()
+            m.addItem(withTitle:"暂时隐藏",action:nil,keyEquivalent:"").submenu=pause
+            item("15 分钟","pause15",in:pause)
+            item("1 小时","pause60",in:pause)
+        } else if let timer=revealTimer {
+            let time=DateFormatter.localizedString(from:timer.fireDate,dateStyle:.none,timeStyle:.short)
+            m.addItem(withTitle:time+" 自动显示",action:nil,keyEquivalent:"")
+        }
         if !hidden && ready {
             item("跳一下","jump")
             item("抛星星","toss")
             m.addItem(.separator())
-            for (n,title) in [(96,"小"),(Self.defaultHeight,"默认（112 pt）"),(132,"中"),(184,"大")] {
-                item("角色大小   ·   "+title,String(n),height==n)
+            let sizes=NSMenu()
+            m.addItem(withTitle:"角色大小 · \(height) pt",action:nil,keyEquivalent:"").submenu=sizes
+            for (n,title) in [(96,"小"),(Self.defaultHeight,"默认"),(132,"中"),(184,"大")] {
+                item(title+" · \(n) pt",String(n),height==n,in:sizes)
             }
             m.addItem(.separator())
             let offset = m.addItem(withTitle:"鼠标偏移距离",action:nil,keyEquivalent:"")
@@ -134,11 +150,19 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
                 m.addItem(withTitle:"系统不支持隐藏光标",action:nil,keyEquivalent:"")
             }
             item("点击时跳跃","clickJump",clickJump)
+            item("滚轮抛星","wheel",wheelToss)
             item("星光拖尾","trail",trail)
             item("互动音效","audio",audio)
         }
         companionMenu(m)
         m.addItem(.separator())
+        let help=NSMenu()
+        m.addItem(withTitle:"帮助与设置",action:nil,keyEquivalent:"").submenu=help
+        item("关于 Atashi…","about",in:help)
+        item("查看更新…","updates",in:help)
+        item("反馈问题…","feedback",in:help)
+        help.addItem(.separator())
+        item("恢复默认设置…","reset",in:help)
         item("退出 Atashi","quit")
         status.menu = m
     }
@@ -153,10 +177,22 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             menu()
             view.reload()
             return
-        case "toggle":
-            hidden.toggle()
-            if hidden { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
-            updateTimer()
+        case "toggle": setHidden(!hidden)
+        case "pause15","pause60": setHidden(true,seconds:key=="pause15" ? 900 : 3600)
+        case "wheel": wheelToss.toggle()
+        case "about": showInfo();return
+        case "updates": openProject("/releases");return
+        case "feedback": openProject("/issues/new");return
+        case "reset":
+            if !testing {
+                let alert=NSAlert()
+                alert.messageText="恢复默认设置？"
+                alert.informativeText="重置外观、互动、光标和避让设置。保留登录启动和当前隐藏状态。"
+                alert.addButton(withTitle:"取消")
+                alert.addButton(withTitle:"恢复默认设置")
+                guard alert.runModal() == .alertSecondButtonReturn else {return}
+            }
+            resetSettings()
         case "offset": distance=sender.tag
         case "verticalGap": verticalGap=sender.tag
         case "login": toggleLogin();menu();return
@@ -175,6 +211,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         if !testing {
             companion.save(defaults)
             defaults.set(replaceCursor,forKey:"replaceCursor")
+            defaults.set(wheelToss,forKey:"wheelToss")
             defaults.set(clickJump,forKey:"clickJump")
             defaults.set(distance,forKey:"distance")
             defaults.set(verticalGap,forKey:"verticalGap")
@@ -187,6 +224,8 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     }
 
     func configure() {
+        resetPointer()
+        updateWheel()
         previous=nil
         if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(paused),\(distance),\(verticalGap),\(clickJump))") }
     }
@@ -227,12 +266,13 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         let now=ProcessInfo.processInfo.systemUptime
         // Expire on a stalled web process, and restore at rest even at zero offset.
         let live = now-coveredAt < 0.32 && now-movedAt < 1.6
-        pointer.replace(!testing && !pressed && live && ready && replaceCursor && !paused && !trackingMenu
+        pointer.replace(!testing && NSEvent.pressedMouseButtons==0 && !pressed && live && ready && replaceCursor && !paused && !trackingMenu
             && !companion.dimmed && panel.alphaValue>=0.45
             && panel.isVisible && panel.occlusionState.contains(.visible)
             && panel.screen?.visibleFrame.contains(NSEvent.mouseLocation)==true)
     }
     func updateTimer() {
+        updateWheel()
         resetPointer()
         timer?.invalidate()
         timer=nil
@@ -343,9 +383,16 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     }
     func checkMenu() {
         func select(_ key:String) {
-            let item=status.menu!.items.first { $0.representedObject as? String == key }!
+            let entries=status.menu!.items
+            let item=(entries + entries.flatMap { $0.submenu?.items ?? [] }).first { $0.representedObject as? String == key }!
             selectItem(item)
         }
+        select("pause15")
+        guard hidden && revealTimer != nil else {exit(25)}
+        select("toggle")
+        guard !hidden && revealTimer == nil else {exit(26)}
+        select("wheel")
+        guard wheelToss else {exit(27)}
         select("toggle")
         guard hidden && !panel.isVisible else {exit(7)}
         select("toggle")
@@ -372,11 +419,13 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         select("clickJump")
         select("96")
         select("trail")
-        select("toss")
-        view.evaluateJavaScript("atashi.inspect()"){ result,_ in
+        view.evaluateJavaScript("atashi.move(640,270,false,false);atashi.action('wheel',-1);atashi.inspect()"){ result,_ in
             guard let state=result as? [String:Any], state["size"] as? Int==96,state["distance"] as? Int==0,
                   state["verticalGap"] as? Int==36, state["clickJump"] as? Bool==false,
                   state["trail"] as? Bool==false, state["kind"] as? String=="toss" else {exit(9)}
+            select("reset")
+            guard self.height==112 && self.distance==48 && self.verticalGap==24 && !self.wheelToss &&
+                  self.trail && self.clickJump && self.companion.opacity==100 else {exit(28)}
             print("Menu checks passed")
             select("quit")
         }
@@ -395,7 +444,21 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
         guard demo.alpha(now:1.40,current:0.7,crossed:false)<0.25 else {exit(17)}
         demo.suppressed=true
         guard demo.alpha(now:1.50,current:0.2,crossed:false)==0 else {exit(18)}
-        print("Companion checks passed")
+        // Block this run loop on purpose. The mock fails its first restore.
+        let mock=Pointer(simulated:true)
+        mock.replace(true)
+        guard mock.ownsHide else {exit(30)}
+        Thread.sleep(forTimeInterval:0.65)
+        guard !mock.ownsHide else {exit(31)}
+        print("Independent cursor recovery and retry passed")
+        var gesture=ScrollToss()
+        guard gesture.direction(time:0,x:0,y:1,began:false,momentum:false) == -1,
+              gesture.direction(time:0.1,x:0,y:1,began:true,momentum:false) == nil,
+              gesture.direction(time:1.3,x:0,y:1,began:false,momentum:true) == nil,
+              gesture.direction(time:2,x:3,y:1,began:true,momentum:false) == nil,
+              gesture.direction(time:2.1,x:0,y:0,began:true,momentum:false) == nil,
+              gesture.direction(time:2.2,x:0,y:-1,began:false,momentum:false) == 1 else {exit(29)}
+        print("Companion and scroll checks passed")
         guard ready, panel.ignoresMouseEvents, !panel.canBecomeKey, !panel.isOpaque else {exit(3)}
         view.evaluateJavaScript("atashi.move(200,220,false,true);atashi.move(640,270,false,false)")
         DispatchQueue.main.asyncAfter(deadline:.now()+4.5){ [self] in

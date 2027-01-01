@@ -190,6 +190,7 @@ function wake(){
  }
 }
 if(desktop){
+ window.addEventListener("resize",wake)
  intro=false
  mode(false)
  host=connect({wake,sample,target,size,getPet:()=>pet,sound:$('sound'),dust,reset:()=>strokes.reset()})
@@ -205,7 +206,7 @@ function frame(now){
   deadline=(Math.abs(now-deadline)<interval/2?deadline:now)+interval
   host.frames=(host.frames||0)+1
  }
- const dt=clamp((now-last)/1000,.0001,desktop ? .1 : .05);last=now;clock+=dt
+ const dt=clamp((now-last)/1000,.0001,desktop ? (pet.rest.sleep>.999 ? .2 : .1) : .05);last=now;clock+=dt
  if(desktop)host.step(dt)
  const k=Math.min(+size.value,h*.42,w*.50)/340
  if(auto){
@@ -281,6 +282,15 @@ function frame(now){
  if(desktop)host.report(star.position.x+w/2,h/2-star.position.y,now)
  // Skip empty refresh callbacks between settled frames. Mouse events and
  // actions cancel this wait immediately through wake().
+ // Deep sleep needs no display-link polling. wake() cancels the pending
+ // timeout immediately on input, resizing, configuration or suspension.
+ if(desktop&&desktopFPS(pet,target)===6){
+  sleepTimer=setTimeout(()=>{
+   sleepTimer=0
+   frame(performance.now())
+  },Math.max(0,deadline-performance.now()))
+  return
+ }
  const delay=desktop?deadline-performance.now()-18:0
  if(delay>18){
   sleepTimer=setTimeout(()=>{
