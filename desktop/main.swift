@@ -18,6 +18,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         config.mediaTypesRequiringUserActionForPlayback = []
         return WKWebView(frame: .zero, configuration: config)
     }()
+    var distance = 48
     var height = 132, trail = true, audio = false, hidden = false
     var timer: Timer?
     var previous: NSPoint?
@@ -27,7 +28,8 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !testing {
-            defaults.register(defaults: ["height":132,"trail":true])
+            defaults.register(defaults: ["height":132,"trail":true,"distance":48])
+            distance = defaults.integer(forKey:"distance")
             height = defaults.integer(forKey:"height")
             trail = defaults.bool(forKey:"trail")
             audio = defaults.bool(forKey:"audio")
@@ -79,6 +81,17 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 item("角色大小   ·   "+title,String(n),height==n)
             }
             m.addItem(.separator())
+            let offset = m.addItem(withTitle:"鼠标偏移距离",action:nil,keyEquivalent:"")
+            let distances = NSMenu()
+            for n in [0,24,48,72,96,120] {
+                let title = n == 0 ? "0 pt · 对齐指针" : "\(n) pt" + (n == 48 ? " · 默认" : "")
+                let i=distances.addItem(withTitle:title,action:#selector(selectItem(_:)),keyEquivalent:"")
+                i.target=self
+                i.representedObject="offset"
+                i.tag=n
+                i.state = distance == n ? .on : .off
+            }
+            offset.submenu=distances
             item("星光拖尾","trail",trail)
             item("互动音效","audio",audio)
         }
@@ -95,6 +108,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             hidden.toggle()
             if hidden { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
             updateTimer()
+        case "offset": distance=sender.tag
         case "trail": trail.toggle()
         case "audio": audio.toggle()
         case "jump","toss":
@@ -103,6 +117,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         default: if let n=Int(key){height=n}
         }
         if !testing {
+            defaults.set(distance,forKey:"distance")
             defaults.set(height,forKey:"height")
             defaults.set(trail,forKey:"trail")
             defaults.set(audio,forKey:"audio")
@@ -113,7 +128,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 
     func configure() {
         previous=nil
-        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(hidden))") }
+        if ready { view.evaluateJavaScript("window.atashi.configure(\(height),\(trail),\(audio),\(hidden),\(distance))") }
     }
     func updateTimer() {
         timer?.invalidate()
@@ -165,11 +180,13 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         guard hidden && !panel.isVisible else {exit(7)}
         select("toggle")
         guard !hidden && panel.isVisible else {exit(8)}
+        guard let option=status.menu?.item(withTitle:"鼠标偏移距离")?.submenu?.item(withTag:0) else {exit(10)}
+        selectItem(option)
         select("96")
         select("trail")
         select("toss")
         view.evaluateJavaScript("atashi.inspect()"){ result,_ in
-            guard let state=result as? [String:Any], state["size"] as? Int==96,
+            guard let state=result as? [String:Any], state["size"] as? Int==96,state["distance"] as? Int==0,
                   state["trail"] as? Bool==false, state["kind"] as? String=="toss" else {exit(9)}
             print("Menu checks passed")
             select("quit")
@@ -178,11 +195,12 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     func check(){
         guard ready, panel.ignoresMouseEvents, !panel.canBecomeKey, !panel.isOpaque else {exit(3)}
         view.evaluateJavaScript("atashi.move(200,220,false,true);atashi.move(640,270,false,false)")
-        DispatchQueue.main.asyncAfter(deadline:.now()+2){ [self] in
+        DispatchQueue.main.asyncAfter(deadline:.now()+4.5){ [self] in
             view.evaluateJavaScript("atashi.inspect()"){ result,error in
                 print(result as Any,error as Any)
                 guard let state=result as? [String:Any],let count=state["frames"] as? Int,count>4,
-                      let x=state["x"] as? Double,x>355 else {exit(4)}
+                      let x=state["x"] as? Double,abs(x-640)>47,abs(x-640)<49,
+                      state["offset"] as? Double == 48 else {exit(4)}
                 let cfg=WKSnapshotConfiguration()
                 cfg.rect=CGRect(x:x-160,y:135,width:320,height:290)
                 self.view.takeSnapshot(with:cfg){ image,error in

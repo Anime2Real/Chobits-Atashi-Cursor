@@ -6,9 +6,9 @@ test('desktop pointer preserves clicks, drag, edge switching and pause',()=>{
  globalThis.window={}
  globalThis.innerWidth=1200
  globalThis.innerHeight=800
- const pet={jump:0,requestJump(){this.jump++}},target={}
+ const pet={hug:0,jump:0,requestJump(){this.jump++}},target={}
  const host=connect({getPet:()=>pet,target,size:{value:132},dust:{},reset(){},
-  sample(x,y){Object.assign(target,{x,y})}})
+  sample(x,y){if(x!==target.x||y!==target.y)Object.assign(target,{x,y,idle:0})}})
  const move=(x,down=false)=>{
   window.atashi.move(x,300,down,false)
   host.step(1/60)
@@ -24,8 +24,28 @@ test('desktop pointer preserves clicks, drag, edge switching and pause',()=>{
  const x=target.x
  move(976)
  assert(Math.abs(target.x-x)<60)
- for(let i=0;i<60;i++)host.step(1/60)
- assert(target.x<976)
+ assert.equal(target.x,976)
+ assert.equal(target.y,300)
+ assert.equal(host.place(.5),0)
+ const hold=()=>{
+  pet.hug=1;target.idle=1
+  pet.x=target.x
+  return host.place(.4)
+ }
+ assert.equal(hold(),48)
+ move(1100)
+ assert(host.place(.05)>0)
+ assert.equal(host.place(.08),0)
+ assert.equal(hold(),-48)
+ window.atashi.configure(132,true,false,false,0)
+ assert.equal(hold(),0)
+ window.atashi.configure(132,true,false,false,120)
+ move(3)
+ assert.equal(target.x,3)
+ assert.equal(hold(),120)
+ move(500)
+ assert.equal(host.place(.13),0)
+ assert.equal(target.x,500)
  window.atashi.configure(96,false,false,true)
  assert(host.paused&&!host.trail)
 })

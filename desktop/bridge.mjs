@@ -1,19 +1,38 @@
-// Coordinates arrive in AppKit points converted to CSS pixels by the host.
+// Keep the simulation and gesture recognizer in raw pointer coordinates.
+// Only the rendered character and held star move aside after a catch.
 export function connect({sample,target,size,getPet,sound,dust,reset}){
  let initialized=false,side=1,enabled=false,start=null
- let offset=0,px=0,py=0
- const config={trail:true,paused:false,step(dt){
-  if(!initialized)return
-  const space=+size.value*.85
-  const remaining=side*space-offset
-  offset+=Math.abs(remaining)<.5?remaining:remaining*(1-Math.exp(-14*dt))
-  const goalX=Math.max(space,Math.min(innerWidth-space,px+offset))
-  const goalY=Math.max(size.value*.65,Math.min(innerHeight-size.value*.4,py+size.value*.16))
-  sample(goalX,goalY,performance.now()/1000)
- }}
+ let px=0,py=0,from=0,to=0,elapsed=0
+ const config={trail:true,paused:false,distance:48,offset:0,
+  step(dt){
+   if(!initialized)return
+   sample(px,py,performance.now()/1000)
+  },
+  place(dt){
+   const pet=getPet(),margin=+size.value*.52
+   const left=pet.x-margin,right=innerWidth-margin-pet.x
+   const d=config.distance
+   const held=pet.hug>.85&&target.idle>=.38&&!target.drag
+   if(held){
+    if(right<d&&left>right)side=-1
+    if(left<d&&right>left)side=1
+   }
+   const goal=held?side*d:0
+   if(goal!==to){
+    from=config.offset
+    to=goal
+    elapsed=0
+   }
+   elapsed+=dt
+   const u=Math.min(1,elapsed/(to===0 ? .12 : .32))
+   config.offset=from+(to-from)*u*u*(3-2*u)
+   return config.offset
+  }
+ }
  window.atashi={
-  configure(height,trail,audio,paused){
+  configure(height,trail,audio,paused,distance=48){
    size.value=height
+   config.distance=distance
    if(!trail)dust.width=dust.width
    config.trail=trail
    config.paused=paused
@@ -21,19 +40,14 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
    if(paused){start=null;target.drag=false;initialized=false}
   },
   move(x,y,down,newScreen){
-   const pet=getPet(),height=+size.value
-   const space=height*.85
+   const pet=getPet()
    px=x;py=y
-   if(x>innerWidth-Math.min(innerWidth*.32,2*space))side=-1
-   if(x<Math.min(innerWidth*.32,2*space))side=1
-   const goalX=Math.max(space,Math.min(innerWidth-space,x+side*space))
-   const goalY=Math.max(height*.65,Math.min(innerHeight-height*.4,y+height*.16))
    if(!initialized||newScreen){
     reset()
     start=null
     target.drag=false
-    offset=side*space
-    pet.x=goalX;pet.y=goalY-48*height/340
+    from=to=config.offset=0
+    pet.x=x;pet.y=y-48*size.value/340
     initialized=true
    }
    if(down&&!start)start={x,y}
@@ -51,8 +65,8 @@ export function connect({sample,target,size,getPet,sound,dust,reset}){
   },
   inspect(){
    const {x,y,hug,air,fx}=getPet()
-   return {x,y,hug,air,kind:fx.kind,drag:target.drag,trail:config.trail,
-    size:+size.value,paused:config.paused,frames:config.frames||0}
+   return {x:x+config.offset,y,hug,air,kind:fx.kind,drag:target.drag,trail:config.trail,
+    offset:config.offset,distance:config.distance,size:+size.value,paused:config.paused,frames:config.frames||0}
   }
  }
  return config
