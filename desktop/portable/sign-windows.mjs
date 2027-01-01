@@ -54,7 +54,7 @@ export function createIdempotencyKey(filePath) {
   return `atashi-${process.env.GITHUB_RUN_ID || 'local'}-${Date.now()}-${randomBytes(4).toString('hex')}-${digest}`
 }
 
-export async function signFile(filePath, {config, signtool = DEFAULT_SIGNTOOL, fetchImpl = fetch, execFileSyncImpl = execFileSync} = {}) {
+export async function signFile(filePath, {config, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), signtool = DEFAULT_SIGNTOOL, fetchImpl = fetch, execFileSyncImpl = execFileSync} = {}) {
   let current = readFileSync(filePath)
   certificateTableSize(current)
   if (certificateTableSize(current) > 0) {
@@ -70,13 +70,27 @@ export async function signFile(filePath, {config, signtool = DEFAULT_SIGNTOOL, f
     digestAlgorithm: 'sha256',
     appendSignature: false
   }))
-  const resp = await fetchImpl(`${config.baseUrl.replace(/\/+$/, '')}/v1/sign?waitSeconds=120`, {
-    method: 'POST',
-    headers: {Authorization: `Bearer ${config.token}`, 'Idempotency-Key': createIdempotencyKey(filePath)},
-    body: form
-  })
-  const body = Buffer.from(await resp.arrayBuffer())
-  if (!resp.ok) throw new Error(`Signing API HTTP ${resp.status} for ${basename(filePath)}: ${body.toString('utf8').slice(0, 300)}`)
+  const key = createIdempotencyKey(filePath)
+  let body
+  for (let attempt = 0; ; attempt++) {
+    const resp = await fetchImpl(`${config.baseUrl.replace(/\/$/, '')}/v1/sign?waitSeconds=120`, {
+      method: 'POST',
+      headers: {Authorization: `Bearer ${config.token}`, 'Idempotency-Key': key},
+      body: form
+    })
+    body = Buffer.from(await resp.arrayBuffer())
+    if (resp.status === 200) break
+    // Retry only an explicit readiness rejection before a signing job was created.
+    let detail
+    if (resp.status === 503) {
+      try { detail = JSON.parse(body.toString('utf8')) } catch { /* fail closed below */ }
+    }
+    if (detail?.code !== 'service_unavailable' || detail.jobId !== null || attempt >= 4) {
+      throw new Error(`Signing API HTTP ${resp.status} for ${basename(filePath)}`)
+    }
+    console.warn(`Signing service not ready for ${basename(filePath)}, retry ${attempt+1}/4`)
+    await wait(10000 * 2 ** attempt)
+  }
   if (certificateTableSize(body) === 0 || body.equals(current)) {
     throw new Error(`Signing API returned an unsigned or unchanged file for ${basename(filePath)}`)
   }

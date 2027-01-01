@@ -179,3 +179,33 @@ test('verifyDirectory rejects wrong signer, untrusted status, missing timestamp 
     ...base, execFileSyncImpl: (cmd, args) => { if (args[2]?.endsWith('libA.dll')) throw new Error('bad sig') }
   }), /signtool verify failed/)
 })
+
+test('retry only readiness rejections without a job, preserving the same idempotency key', async t => {
+  const file = join(withTempDir(t), 'Atashi.exe')
+  writeFileSync(file, fakePe())
+  const keys = []
+  const delays = []
+  const options = {
+    config: CONFIG, execFileSyncImpl: () => {}, wait: ms => delays.push(ms),
+    fetchImpl: async (_url, init) => {
+      keys.push(init.headers['Idempotency-Key'])
+      return keys.length === 1
+        ? Response.json({code: 'service_unavailable', jobId: null}, {status: 503})
+        : new Response(fakePe(8192, true))
+    }
+  }
+  await signFile(file, options)
+  assert.deepEqual(delays, [10000])
+  assert.equal(keys.length, 2)
+  assert.equal(keys[0], keys[1])
+  writeFileSync(file, fakePe())
+  for (const status of [202, 503]) {
+    const fetchImpl = async () => Response.json({code: 'service_unavailable', jobId: 'existing'}, {status})
+    await assert.rejects(signFile(file, {...options, fetchImpl}), /Signing API HTTP/)
+  }
+  assert.equal(delays.length, 1)
+  const fetchImpl = async () => Response.json({code: 'service_unavailable', jobId: null}, {status: 503})
+  await assert.rejects(signFile(file, {...options, fetchImpl}), /HTTP 503/)
+  assert.deepEqual(delays.slice(1), [10000, 20000, 40000, 80000])
+  assert.deepEqual(readFileSync(file), fakePe())
+})
