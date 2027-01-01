@@ -75,7 +75,7 @@ test('desktop clears the pointer line above or below, then returns to the raw po
  globalThis.innerHeight=800
  const pet={hug:1},target={idle:2}
  const host=connect({getPet:()=>pet,target,size:{value:132},dust:{},reset(){},sample(){}})
- for(const height of [96,132,184]){
+ for(const height of [96,112,132,184]){
   window.atashi.configure(height,true,false,false,48)
   for(const [x,y] of [[600,400],[1190,400],[600,10],[1190,10],[600,798]]){
    window.atashi.move(x,y,false,true)

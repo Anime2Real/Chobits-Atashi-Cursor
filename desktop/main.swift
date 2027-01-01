@@ -25,7 +25,8 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     var clickJump = true
     var distance = 48
     var verticalGap = 24
-    var height = 132, trail = true, audio = false, hidden = false
+    static let defaultHeight = 112
+    var height = Desktop.defaultHeight, trail = true, audio = false, hidden = false
     var timer: Timer?
     var pollingHz = 0.0
     var previous: NSPoint?
@@ -40,7 +41,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !testing {
             companion.load(defaults)
-            defaults.register(defaults: ["clickJump":true,"height":132,"trail":true,"distance":48,"replaceCursor":true])
+            defaults.register(defaults: ["clickJump":true,"height":Self.defaultHeight,"trail":true,"distance":48,"replaceCursor":true])
             replaceCursor = defaults.bool(forKey:"replaceCursor")
             clickJump = defaults.bool(forKey:"clickJump")
             distance = defaults.integer(forKey:"distance")
@@ -105,7 +106,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
             item("跳一下","jump")
             item("抛星星","toss")
             m.addItem(.separator())
-            for (n,title) in [(96,"小"),(132,"中"),(184,"大")] {
+            for (n,title) in [(96,"小"),(Self.defaultHeight,"默认（112 pt）"),(132,"中"),(184,"大")] {
                 item("角色大小   ·   "+title,String(n),height==n)
             }
             m.addItem(.separator())
@@ -401,7 +402,8 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
                 print(result as Any,error as Any)
                 guard let state=result as? [String:Any],let count=state["frames"] as? Int,count>4,
                       let x=state["x"] as? Double,abs(x-640)>47,abs(x-640)<49,
-                      let y=state["y"] as? Double, abs(y-180)<1,
+                      state["size"] as? Int == 112,
+                      let y=state["y"] as? Double, abs(y-190)<1,
                       state["offset"] as? Double == 48 else {exit(4)}
                 let cfg=WKSnapshotConfiguration()
                 cfg.rect=CGRect(x:x-160,y:y-145,width:320,height:290)
