@@ -8,9 +8,13 @@ test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
 test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-git add desktop/Info.plist desktop/downloads.json docs/index.html docs/v1/index.html README.md desktop/README.md desktop/portable/README.md
+# Preserve the monotonic bundle build number without touching stable download links.
+git add desktop/Info.plist
+if [[ $TAG != *-* ]]; then
+  git add desktop/downloads.json docs/index.html docs/v1/index.html README.md desktop/README.md desktop/portable/README.md
+fi
 git commit -m "Update desktop downloads for $TAG"
-files=("Atashi-$TAG-macOS-arm64.zip" "Atashi-$TAG-Windows-x64.zip" "Atashi-$TAG-Ubuntu-amd64.deb" SHA256SUMS "Atashi-$TAG-macOS-arm64.zip.sha256")
+files=("Atashi-$TAG-macOS-arm64.zip" "Atashi-$TAG-Windows-x64.zip" "Atashi-$TAG-Ubuntu-amd64.deb" SHA256SUMS release.json "Atashi-$TAG-macOS-arm64.zip.sha256")
 check_refs(){
   test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
   test "$(gh api "$repo/commits/refs/tags/$TAG" --jq .sha)" = "$GITHUB_SHA"
@@ -36,6 +40,7 @@ else
 fi
 test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
 git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
+if [[ $TAG == *-* ]]; then exit 0; fi
 # A bot push does not itself trigger the branch-based Pages build.
 gh api -X POST "$repo/pages/builds" --silent
 for attempt in {1..36}; do

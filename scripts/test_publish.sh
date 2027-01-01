@@ -27,7 +27,7 @@ test -f "$MOCK/public" && cp docs/index.html dist/live.html
 EOF
 chmod +x "$work/bin/"*
 export PATH="$work/bin:$PATH" GH_TOKEN=mock GITHUB_REPOSITORY=local/Atashi GITHUB_REF=refs/heads/main
-next=$(node -p "Number(require('./desktop/downloads.json').mac.split('.')[0].slice(1))+1")
+next=$(python3 -c "import plistlib; print(int(plistlib.load(open('desktop/Info.plist','rb'))['AtashiRelease'].split('.')[0])+1)")
 for TAG in "v$next.0.0-rc.1" "v$next.0.0"; do
   export TAG MOCK=$work/$TAG
   mkdir "$MOCK"
@@ -49,7 +49,13 @@ for TAG in "v$next.0.0-rc.1" "v$next.0.0"; do
     bash scripts/publish.sh
     if [[ $TAG == *-* ]]; then flag=--prerelease; else flag=--latest; fi
     grep -Fx "release edit $TAG --draft=false $flag" calls
-    grep -F 'api -X POST repos/local/Atashi/pages/builds' calls
+    if [[ $TAG == *-* ]]; then
+      ! grep -F 'pages/builds' calls || exit 1
+      git diff --exit-code "$GITHUB_SHA" HEAD -- desktop/downloads.json docs README.md
+    else
+      grep -F 'api -X POST repos/local/Atashi/pages/builds' calls
+    fi
+    grep -F 'release create' calls | grep -F 'release.json'
     test "$(git rev-parse HEAD)" = "$(git --git-dir=remote rev-parse main)"
   )
 done

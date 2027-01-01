@@ -1,6 +1,7 @@
 """Prepare identical desktop versions on all runners, and check the release files."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import plistlib
 import re
@@ -26,9 +27,9 @@ def version(tag):
 
 def stamp(tag):
     old = json.loads(manifest.read_text())
-    if version(tag) <= version(old['mac']):
-        raise ValueError('Release must be newer than the published version')
     info = plistlib.loads(plist.read_bytes())
+    if version(tag) <= max(version(old['mac']), version('v'+info['AtashiRelease'])):
+        raise ValueError('Release must be newer than the published version')
     info['AtashiRelease'] = tag[1:]
     info['CFBundleShortVersionString'] = tag[1:].split('-')[0]
     info['CFBundleVersion'] = str(int(info['CFBundleVersion'])+1)
@@ -99,13 +100,24 @@ def collect(tag, folder):
     digest, name = sidecar[0].split('  ')
     if name != files[0] or digest != expected[files[0]]:
         raise ValueError('macOS checksum sidecar does not match archive')
-    (folder/'SHA256SUMS').write_text(''.join(f'{expected[name]}  {name}\n' for name in files))
+    repo = os.environ.get('GITHUB_REPOSITORY', 'Anime2Real/Chobits-Atashi-Cursor')
+    assets = []
+    for name, platform, arch in zip(files, ('macos','windows','linux'), ('arm64','x64','x64')):
+        assets.append(dict(name=name, platform=platform, arch=arch, size=(folder/name).stat().st_size,
+                           sha256=expected[name], signed=platform != 'linux',
+                           url=f'https://github.com/{repo}/releases/download/{tag}/{name}'))
+    channel = tag.split('-')[1].split('.')[0] if '-' in tag else 'stable'
+    report = dict(tag=tag, version=tag[1:], channel=channel, commit=os.environ.get('GITHUB_SHA'), assets=assets)
+    (folder/'release.json').write_text(json.dumps(report, indent=2)+'\n')
+    for extra in (files[0]+'.sha256', 'release.json'):
+        expected[extra] = sha256(folder/extra)
+    (folder/'SHA256SUMS').write_text(''.join(f'{value}  {name}\n' for name, value in expected.items()))
 
 
 if __name__ == '__main__':
     action, tag = sys.argv[1:]
     if action == 'plan':
-        current = json.loads(manifest.read_text())['mac']
+        current = 'v'+plistlib.loads(plist.read_bytes())['AtashiRelease']
         if not tag:
             major,minor,patch,stage,n = version(current)
             tag = f'v{major}.{minor}.{patch}-rc.{n+1}' if stage == 2 else f'v{major}.{minor}.{patch+1}-rc.1'

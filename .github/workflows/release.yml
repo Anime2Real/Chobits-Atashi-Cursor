@@ -65,7 +65,6 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash desktop/sign-ci.sh
       - uses: actions/upload-artifact@v4
-        if: inputs.tag != ''
         with:
           name: desktop-mac
           if-no-files-found: error
@@ -98,7 +97,6 @@ jobs:
           dpkg-deb --info *.deb
       # Ubuntu DEB 单独进入发布目录；SHA256SUMS 在 publish 汇总最终签名后的 ZIP 后统一重算。
       - uses: actions/upload-artifact@v4
-        if: inputs.tag != ''
         with:
           name: desktop-portable
           if-no-files-found: error
@@ -183,7 +181,6 @@ jobs:
           if (Test-Path sign-work) { Remove-Item sign-work -Recurse -Force -ErrorAction SilentlyContinue }
 
       - uses: actions/upload-artifact@v4
-        if: inputs.tag != ''
         with:
           name: desktop-windows-signed
           if-no-files-found: error
@@ -193,7 +190,7 @@ jobs:
           path: signed-output/Atashi-*-Windows-x64.zip
   publish:
     needs: [plan, mac, portable, sign-windows]
-    if: inputs.tag != '' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -218,7 +215,27 @@ jobs:
           python3 scripts/release.py collect "$TAG"
           npm ci --ignore-scripts
           python3 scripts/release.py site "$TAG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-manifest
+          overwrite: true
+          path: |
+            dist/release/SHA256SUMS
+            dist/release/release.json
       - name: Stage, verify, publish and deploy
+        if: inputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish.sh
+
+  mirror-downloads:
+    needs: publish
+    permissions:
+      contents: write
+    if: inputs.tag != '' && !contains(inputs.tag, '-')
+    uses: ./.github/workflows/mirror.yml
+    with:
+      tag: ${{ inputs.tag }}
+    secrets:
+      COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
+      COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}

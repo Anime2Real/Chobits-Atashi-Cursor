@@ -4,7 +4,7 @@
 
 ## 先演练
 
-在 Actions → Desktop checks and tags → Run workflow 选择 main。它会通过与推送标签相同的入口启动 Desktop release，自动选择模拟版本。演练会实际提交 Apple 公证、在自托管签名机上完成 Windows Certum 签名与解压验签、检查三个包并生成临时下载页。它不会创建标签、把安装包上传到 Release、修改 main 或发布 Release（仅 Windows 中间未签名包以 1 天保留期的内部 artifact 传给签名 job）。
+在 Actions → Desktop checks and tags → Run workflow 选择 main。它会通过与推送标签相同的入口启动 Desktop release，自动选择模拟版本。演练会实际提交 Apple 公证、在自托管签名机上完成 Windows Certum 签名与解压验签、检查三个包并生成临时下载页。它不会创建标签、把安装包上传到 Release、修改 main 或发布 Release。各平台的中间包和最终包作为 Actions 产物保留 1 天，公开仓库的读者可以下载。
 
 ## 正式操作
 
@@ -23,6 +23,15 @@ git push origin refs/tags/v3.0.0-rc.3
 - 不用修改 Info.plist、Windows 资源或下载链接。标签决定三个包的版本，内部构建号递增。网站的 Web 版本独立。
 - 标签事件只负责测试并请求 main 上的构建。只有 main 的签名任务使用 apple-signing 环境。标签提交与 main 不一致时停止。请等页面更新完成再合并下一次变更。
 
+## 发布渠道与镜像
+
+- `vX.Y.Z-alpha.N`、`-beta.N` 和 `-rc.N` 发布为 Pre-release，仅提交构建号和应用版本到 Info.plist。稳定版下载清单、README、Pages 和 COS 保持不变。
+- `vX.Y.Z` 发布为 Latest，更新下载页面并验证三个下载链接。每个版本提供 `release.json` 和 `SHA256SUMS`，发布前对照 GitHub 草稿逐个验证 SHA-256。
+- 稳定版镜像使用 Actions 的 `COS_SECRET_ID`、`COS_SECRET_KEY`，目标为 `chobits-1302548221` 桶的 `chobits/updates/cursor/` 前缀，区域为 `ap-shanghai`。仅授予该前缀所需的上传与分片权限。三个文件均通过公网 SHA-256 校验后，工作流在对应 GitHub Release 说明中追加国内下载链接。
+- 镜像失败时单独运行 Mirror Cursor installers，输入原始稳定版标签。镜像任务不移动 Latest，也不会重复追加链接。
+
+本地验证运行 `npm test`、`python3 -B scripts/test_release.py` 和 `bash scripts/test_publish.sh`。最后一项在临时 Git 仓库中模拟发布。
+
 ## 验收与恢复
 
 在 Actions 中先看 Desktop checks and tags，再看 Desktop release。第一个任务成功只表示请求已发送。
@@ -36,5 +45,5 @@ git push origin refs/tags/v3.0.0-rc.3
 - SimplySignAuto 空闲时不做后台登录，`GET /v1/health/ready` 在空闲时返回 503（`LOGIN_REQUIRED`）属正常行为；收到 `/v1/sign` 请求时会自动拉起 session 1（`SimplySignAgent` 会话）的 SimplySignDesktop 并按需登录。不要在服务器上用交互式 RDP 登录 Administrator 并启动 SimplySignDesktop（会抢占会话导致桌面端跑错会话）。若签名接口报错，先用 SSH 检查 `SimplySignAuto.Service` 与 SimplySignDesktop 是否在 `SimplySignAgent` 会话运行。
 - Windows 与 Ubuntu 的 SHA-256 在 `publish` 下载全部最终产物后统一生成 `SHA256SUMS`，避免混入签名前的旧哈希。Windows 目前仍未经真机实测；macOS 与 Ubuntu 仍按原流程。
 2. 三包验证通过后，发布任务汇总 SHA-256，创建草稿，逐个比对 GitHub 返回的文件名和摘要。通过后才公开 Release。公开仓库中的中间构建产物可由读者下载，保留一天。
-3. 机器人推送版本清单、说明和静态页面到 main，触发 Pages 构建并检查三个线上链接。请在下一次开发前拉取这个提交。
-4. 构建失败时查看失败步骤并重跑。已有同名草稿时先核实来源和校验值，流程不会覆盖它。已公开的版本不要移动标签或重复发布。如果发布成功但页面更新失败，检查机器人提交和 Pages 构建记录。提交已推送时重跑 Pages 即可。若 main 在发布时前进，核实新版本已公开后，从最新 main 运行 `npm ci --ignore-scripts` 和 `python3 scripts/release.py site 已发布的标签`，检查差异并提交生成的页面与版本文件。
+3. 仅正式版由机器人推送版本清单、说明和静态页面到 main，触发 Pages 构建并检查三个线上链接。请在下一次开发前拉取这个提交。
+4. 构建失败时查看失败步骤并重跑。已有同名草稿时先核实来源和校验值，流程不会覆盖它。已公开的版本不要移动标签或重复发布。如果发布成功但页面更新失败，检查机器人提交和 Pages 构建记录。提交已推送时重跑 Pages 即可。若正式版发布时 main 前进，核实新版本已公开后，从最新 main 运行 `npm ci --ignore-scripts` 和 `python3 scripts/release.py site 已发布的标签`，检查差异并提交生成的页面与版本文件。

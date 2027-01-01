@@ -1,0 +1,78 @@
+name: Mirror Cursor installers
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      COS_SECRET_ID:
+        required: true
+      COS_SECRET_KEY:
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: cursor-cos
+  cancel-in-progress: false
+jobs:
+  mirror:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download requested stable installers
+        env:
+          EXPECTED_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm ci --prefix scripts/cos --ignore-scripts --no-audit
+          repo=Anime2Real/Chobits-Atashi-Cursor
+          [[ "$EXPECTED_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "repos/$repo/releases/tags/$EXPECTED_TAG" > release.json
+          jq -e --arg tag "$EXPECTED_TAG" '.tag_name == $tag and .draft == false and .prerelease == false' release.json
+          gh release download "$EXPECTED_TAG" -R "$repo" -D installers -p '*.zip' -p '*.deb'
+      - name: Upload and verify public downloads
+        env:
+          EXPECTED_TAG: ${{ inputs.tag }}
+          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
+          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
+        run: |
+          test -n "$COS_SECRET_ID" && test -n "$COS_SECRET_KEY" || { echo 'Missing Cursor COS secrets'; exit 1; }
+          node scripts/cos/mirror.mjs
+
+  link-downloads:
+    needs: mirror
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Append verified download links once
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          gh release view "$TAG" -R "$repo" --json body,isDraft,isPrerelease > state.json
+          jq -e '(.isDraft or .isPrerelease) | not' state.json
+          jq -r '.body // ""' state.json > notes.md
+          if grep -Fq '<!-- verified-cursor-mirror -->' notes.md; then exit 0; fi
+          echo >> notes.md
+          echo '<!-- verified-cursor-mirror -->' >> notes.md
+          echo '### 国内镜像 / COS mirror' >> notes.md
+          for file in macOS-arm64.zip Windows-x64.zip Ubuntu-amd64.deb; do
+            echo "- [$file](https://download.anime2real.cn/chobits/updates/cursor/Atashi-$TAG-$file)" >> notes.md
+          done
+          gh release edit "$TAG" -R "$repo" --notes-file notes.md
