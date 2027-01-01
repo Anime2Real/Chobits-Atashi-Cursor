@@ -8,11 +8,11 @@
 
 ## Windows x64
 
-将 `Atashi-v3.0.0-preview.2-Windows-x64.zip` 完整解压，再打开 Atashi 文件夹中的 `Atashi.exe`，请保留旁边的资源文件。Windows 包没有代码签名。右键点击系统托盘图标管理或退出。若需窗口模式，先退出，再运行同目录的「窗口模式.cmd」。
+将 `Atashi-v3.0.0-preview.2-Windows-x64.zip` 完整解压，再打开 Atashi 文件夹中的 `Atashi.exe`，请保留旁边的资源文件。自流水线接入 Certum 自动签名后的发布版本（早期 Preview 2 预览包除外），包内 `Atashi.exe` 与全部 DLL 均使用 Certum 个人证书签名并带 RFC3161 时间戳；可在 PowerShell 运行 `Get-AuthenticodeSignature .\Atashi\Atashi.exe` 确认状态为 `Valid`。证书信誉积累期间若 SmartScreen 提示「Windows 已保护你的电脑」，点击「更多信息」→「仍要运行」。右键点击系统托盘图标管理或退出。若需窗口模式，先退出，再运行同目录的「窗口模式.cmd」。
 
 ## Ubuntu amd64
 
-在下载目录中运行
+Ubuntu 按 Linux 惯例不做代码签名，可用发布页的 `SHA256SUMS`（`sha256sum -c SHA256SUMS`）核对下载完整性。在下载目录中运行
 
 ```sh
 sudo apt install ./Atashi-v3.0.0-preview.2-Ubuntu-amd64.deb

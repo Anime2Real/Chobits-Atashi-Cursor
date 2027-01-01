@@ -52,7 +52,8 @@ def site(tag):
     for target in targets:
         if html.count(f'/download/{tag}/Atashi-{tag}-{target}"') != 1:
             raise ValueError('Missing or duplicate link: '+target)
-    if f'/tag/{tag}"' not in html or 'Windows / Ubuntu · 预览版 2 · 未签名' in html.split('<nav aria-label="桌面版下载"')[-1].split('</nav>')[0]:
+    nav = html.split('<nav aria-label="桌面版下载"')[-1].split('</nav>')[0]
+    if f'/tag/{tag}"' not in html or 'Windows 已代码签名 · Ubuntu 未签名（附 SHA-256）' not in nav or '预览版 2' in nav:
         raise ValueError('Incorrect guide or version')
     Path('dist/notes.md').write_text(f"""## Atashi {tag} · macOS / Windows / Ubuntu
 
@@ -62,28 +63,42 @@ def site(tag):
 Signed with Developer ID and notarized by Apple. Quit the previous version, unzip and move Atashi.app to Applications.
 Developer ID 署名・Apple 公証済み。旧版を終了し、展開した Atashi.app を「アプリケーション」に移動してください。
 
-**Windows x64 / Ubuntu amd64** — 未签名、未经实机测试。Unsigned and untested on target hardware. 未署名・実機未検証。
+**Windows x64** — 已由 Certum 个人代码签名证书签名（含 RFC3161 可信时间戳），尚未在 Windows 实机测试。证书信誉积累期间 SmartScreen 可能提示「Windows 已保护你的电脑」，点击「更多信息」→「仍要运行」即可。解压后可在 PowerShell 运行 `Get-AuthenticodeSignature .\\Atashi\\Atashi.exe` 确认状态为 `Valid`。
+Code-signed with a Certum individual certificate (RFC3161 timestamped) and not yet tested on target hardware. While SmartScreen reputation builds, click "More info" → "Run anyway". Verify with `Get-AuthenticodeSignature` after extracting.
+Certum 個人証明書で署名（RFC3161 タイムスタンプ付き）・実機未検証。SmartScreen の表示が出た場合は「詳細情報」→「それでも実行」をクリックしてください。
 - Windows · 完整解压 / Extract the entire ZIP / ZIP をすべて展開 → `Atashi/Atashi.exe`
+
+**Ubuntu amd64** — 按 Linux 惯例未做代码签名，提供 SHA-256 校验，尚未在 Ubuntu 实机测试。Unsigned (standard on Linux) with SHA-256 checksums; untested on target hardware. 未署名（SHA-256 チェックサム付き）・実機未検証。
 - Ubuntu · X11 / Wayland (window mode) · `sudo apt install ./Atashi-{tag}-Ubuntu-amd64.deb`
 
-**SHA-256** · Compare your file with `SHA256SUMS` using `shasum -a 256`, `sha256sum` or PowerShell `Get-FileHash`.
+**SHA-256** · Compare your download with `SHA256SUMS` using `shasum -a 256 -c`, `sha256sum -c` or PowerShell `Get-FileHash`. macOS also includes `Atashi-{tag}-macOS-arm64.zip.sha256`.
 """)
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with path.open('rb') as src:
+        for chunk in iter(lambda: src.read(1024*1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def collect(tag, folder):
     version(tag)
     files = [f'Atashi-{tag}-{target}' for target in targets]
-    expected = {}
-    for report in [folder/(files[0]+'.sha256'),folder/'SHA256SUMS']:
-        for line in report.read_text().splitlines():
-            digest, name = line.split('  ')
-            if name in expected or name not in files:
-                raise ValueError('Unexpected checksum entry')
-            expected[name] = digest
     for name in files:
         path = folder/name
-        if not path.stat().st_size or hashlib.sha256(path.read_bytes()).hexdigest() != expected[name]:
-            raise ValueError('Bad checksum for '+name)
+        if not path.is_file():
+            raise FileNotFoundError(str(path))
+        if not path.stat().st_size:
+            raise ValueError('Empty release file: '+name)
+    expected = {name: sha256(folder/name) for name in files}
+    sidecar = (folder/(files[0]+'.sha256')).read_text().splitlines()
+    if len(sidecar) != 1 or '  ' not in sidecar[0]:
+        raise ValueError('Unexpected macOS checksum sidecar')
+    digest, name = sidecar[0].split('  ')
+    if name != files[0] or digest != expected[files[0]]:
+        raise ValueError('macOS checksum sidecar does not match archive')
     (folder/'SHA256SUMS').write_text(''.join(f'{expected[name]}  {name}\n' for name in files))
 
 

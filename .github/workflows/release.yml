@@ -96,6 +96,7 @@ jobs:
           cd dist/platforms
           sha256sum -c SHA256SUMS
           dpkg-deb --info *.deb
+      # Ubuntu DEB 单独进入发布目录；SHA256SUMS 在 publish 汇总最终签名后的 ZIP 后统一重算。
       - uses: actions/upload-artifact@v4
         if: inputs.tag != ''
         with:
@@ -104,9 +105,94 @@ jobs:
           retention-days: 1
           overwrite: true
           compression-level: 0
-          path: dist/platforms/
+          path: dist/platforms/Atashi-*-Ubuntu-amd64.deb
+      # 中间未签名 ZIP 只给签名 job 消费，名称不带 desktop- 前缀，避免被 publish 的 desktop-* 通配符收走。
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-windows-zip
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          path: dist/platforms/Atashi-*-Windows-x64.zip
+  sign-windows:
+    needs: [plan, portable]
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, windows-sign]
+    environment: windows-signing
+    timeout-minutes: 45
+    concurrency:
+      group: atashi-windows-certum-signing
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          lfs: false
+
+      - name: Verify main commit and signing prerequisites
+        shell: powershell
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/main') { throw "Windows signing requires main ref" }
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne $env:GITHUB_SHA) { throw "HEAD $head does not match GITHUB_SHA $env:GITHUB_SHA" }
+          foreach ($p in @('C:\ProgramData\SimplySignAuto\ci-sign.json', 'C:\Tools\signtool.exe')) {
+            if (-not (Test-Path $p)) { throw "Missing prerequisite: $p" }
+          }
+          node --version
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-windows-zip
+          path: unsigned-input
+
+      # SimplySignAuto 空闲时不登录（health/ready 503 属正常），收到 /v1/sign 请求才按需登录。
+      # 签名在资源修改完成后进行；压缩 ZIP 后重新解压验签，确保最终产物内每个 PE 都是目标证书。
+      - name: Sign, repack and verify the final Windows ZIP
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = @(Get-ChildItem -LiteralPath unsigned-input -Filter 'Atashi-*-Windows-x64.zip')
+          if ($zip.Count -ne 1) { throw "Expected exactly one unsigned Windows ZIP, got $($zip.Count)" }
+          $work = Join-Path $PWD 'sign-work'
+          if (Test-Path $work) { Remove-Item $work -Recurse -Force }
+          $extract = Join-Path $work 'extract'
+          $verify = Join-Path $work 'verify'
+          New-Item -ItemType Directory -Force -Path $extract, $verify, 'signed-output' | Out-Null
+
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($zip[0].FullName, $extract)
+          $appDir = Join-Path $extract 'Atashi'
+          node desktop/portable/sign-windows.mjs sign $appDir
+          if ($LASTEXITCODE -ne 0) { throw "Windows signing failed" }
+
+          $outZip = Join-Path (Join-Path $PWD 'signed-output') $zip[0].Name
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($appDir, $outZip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($outZip, $verify)
+          node desktop/portable/sign-windows.mjs verify (Join-Path $verify 'Atashi')
+          if ($LASTEXITCODE -ne 0) { throw "Post-ZIP signature verification failed" }
+          Get-FileHash -Algorithm SHA256 $outZip | Format-List
+
+      - name: Clean signing scratch directory
+        if: always()
+        shell: powershell
+        run: |
+          if (Test-Path sign-work) { Remove-Item sign-work -Recurse -Force -ErrorAction SilentlyContinue }
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.tag != ''
+        with:
+          name: desktop-windows-signed
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          path: signed-output/Atashi-*-Windows-x64.zip
   publish:
-    needs: [plan, mac, portable]
+    needs: [plan, mac, portable, sign-windows]
     if: inputs.tag != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25

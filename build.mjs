@@ -22,7 +22,7 @@ const releases = 'https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases'
 const {mac:macRelease,portable}=JSON.parse(readFileSync('desktop/downloads.json','utf8'))
 const unified=macRelease===portable
 const badge=(unified?'':'macOS ')+macRelease.slice(1).replace(/\.0-rc\./,' RC')
-const status=unified?'Windows / Ubuntu · 未签名，未经实机测试':'Windows / Ubuntu · 预览版 2 · 未签名，未经实机测试'
+const status=unified?'Windows 已代码签名 · Ubuntu 未签名（附 SHA-256）':'Windows / Ubuntu · 预览版 2 · 未签名，未经实机测试'
 const packages=[
   ['macOS','Apple Silicon',macRelease,`Atashi-${macRelease}-macOS-arm64.zip`],
   ['Windows','x64 · ZIP',portable,`Atashi-${portable}-Windows-x64.zip`],

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test src/v2/*.test.mjs",
+    "test": "node --test src/v2/*.test.mjs desktop/portable/test-sign-windows.mjs",
     "desktop": "bash desktop/build.sh",
     "portable": "node desktop/portable/build.mjs",
     "package:portable": "npm run portable && python3 desktop/portable/package.py && python3 desktop/portable/verify.py"

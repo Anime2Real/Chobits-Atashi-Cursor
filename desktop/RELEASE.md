@@ -4,7 +4,7 @@
 
 ## 先演练
 
-在 Actions → Desktop checks and tags → Run workflow 选择 main。它会通过与推送标签相同的入口启动 Desktop release，自动选择模拟版本。演练会实际提交 Apple 公证、检查三个包并生成临时下载页。它不会创建标签、上传安装包、修改 main 或发布 Release。
+在 Actions → Desktop checks and tags → Run workflow 选择 main。它会通过与推送标签相同的入口启动 Desktop release，自动选择模拟版本。演练会实际提交 Apple 公证、在自托管签名机上完成 Windows Certum 签名与解压验签、检查三个包并生成临时下载页。它不会创建标签、把安装包上传到 Release、修改 main 或发布 Release（仅 Windows 中间未签名包以 1 天保留期的内部 artifact 传给签名 job）。
 
 ## 正式操作
 
@@ -27,7 +27,14 @@ git push origin refs/tags/v3.0.0-rc.3
 
 在 Actions 中先看 Desktop checks and tags，再看 Desktop release。第一个任务成功只表示请求已发送。
 
-1. macOS arm64 运行原生自检、Developer ID 签名、公证、装订和 Gatekeeper 检查。Windows x64 ZIP 和 Ubuntu amd64 DEB 在 Linux 上交叉打包，验证架构、版本、资源和权限。两者未签名，仍需实机测试。
+1. macOS arm64 运行原生自检、Developer ID 签名、公证、装订和 Gatekeeper 检查。Ubuntu amd64 DEB 在 Linux 上交叉打包并验证架构、版本、资源和权限，按 Linux 惯例不做代码签名，随包提供 SHA-256 校验。Windows x64 先在 Linux 交叉打包并修改图标与版本信息，再交给 label 为 `windows-sign` 的自托管签名机（SimplySignAuto HTTP API）对包内全部 `.exe` / `.dll` 签名，压缩 ZIP 后重新解压逐个执行 `signtool verify /pa` 并核对签名状态、证书序列号与可信时间戳，最后把签名后的 ZIP 交给发布任务。
+
+## Windows 签名配置
+
+- 自托管签名机复用 Mascot / LiveTalk 的 Windows 服务器（Certum SimplySignAuto），runner 目录 `C:\actions-runner-atashi`，标签 `windows-sign`，服务以 `NT AUTHORITY\SYSTEM` 运行。job 还绑定只允许 `main` 分支的 `windows-signing` environment，并在 workflow 内再次校验 ref 与提交 SHA。
+- 签名不需要向 GitHub Secrets 写入证书或密码。脚本 `desktop/portable/sign-windows.mjs` 只读取服务器本机的 `C:\ProgramData\SimplySignAuto\ci-sign.json`（仅管理员/SYSTEM 可读），调用 `http://127.0.0.1:7080/v1/sign?waitSeconds=120`。签名前若文件已有嵌入签名（如 `d3dcompiler_47.dll`）会先 `signtool remove /s` 剥签，确保 Certum 证书是唯一主签名。
+- SimplySignAuto 空闲时不做后台登录，`GET /v1/health/ready` 在空闲时返回 503（`LOGIN_REQUIRED`）属正常行为；收到 `/v1/sign` 请求时会自动拉起 session 1（`SimplySignAgent` 会话）的 SimplySignDesktop 并按需登录。不要在服务器上用交互式 RDP 登录 Administrator 并启动 SimplySignDesktop（会抢占会话导致桌面端跑错会话）。若签名接口报错，先用 SSH 检查 `SimplySignAuto.Service` 与 SimplySignDesktop 是否在 `SimplySignAgent` 会话运行。
+- Windows 与 Ubuntu 的 SHA-256 在 `publish` 下载全部最终产物后统一生成 `SHA256SUMS`，避免混入签名前的旧哈希。Windows 目前仍未经真机实测；macOS 与 Ubuntu 仍按原流程。
 2. 三包验证通过后，发布任务汇总 SHA-256，创建草稿，逐个比对 GitHub 返回的文件名和摘要。通过后才公开 Release。公开仓库中的中间构建产物可由读者下载，保留一天。
 3. 机器人推送版本清单、说明和静态页面到 main，触发 Pages 构建并检查三个线上链接。请在下一次开发前拉取这个提交。
 4. 构建失败时查看失败步骤并重跑。已有同名草稿时先核实来源和校验值，流程不会覆盖它。已公开的版本不要移动标签或重复发布。如果发布成功但页面更新失败，检查机器人提交和 Pages 构建记录。提交已推送时重跑 Pages 即可。若 main 在发布时前进，核实新版本已公开后，从最新 main 运行 `npm ci --ignore-scripts` 和 `python3 scripts/release.py site 已发布的标签`，检查差异并提交生成的页面与版本文件。

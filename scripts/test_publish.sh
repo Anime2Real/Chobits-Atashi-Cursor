@@ -44,7 +44,7 @@ for TAG in "v$next.0.0-rc.1" "v$next.0.0"; do
     git init -q --bare "$MOCK/remote"; git remote add origin "$MOCK/remote"; git push -q origin main --tags
     export GITHUB_SHA=$(git rev-parse HEAD)
     python3 scripts/release.py site "$TAG"
-    (cd dist/release; for suffix in macOS-arm64.zip Windows-x64.zip Ubuntu-amd64.deb; do echo "$suffix" > "Atashi-$TAG-$suffix"; done; sha256sum *macOS*.zip > "Atashi-$TAG-macOS-arm64.zip.sha256"; sha256sum *Windows*.zip *.deb > SHA256SUMS)
+    (cd dist/release; for suffix in macOS-arm64.zip Windows-x64.zip Ubuntu-amd64.deb; do echo "$suffix" > "Atashi-$TAG-$suffix"; done; sha256sum "Atashi-$TAG-macOS-arm64.zip" > "Atashi-$TAG-macOS-arm64.zip.sha256"; echo "stale  Atashi-$TAG-Windows-x64.zip" > SHA256SUMS)
     python3 scripts/release.py collect "$TAG"
     bash scripts/publish.sh
     if [[ $TAG == *-* ]]; then flag=--prerelease; else flag=--latest; fi
