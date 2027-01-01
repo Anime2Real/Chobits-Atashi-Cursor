@@ -2,7 +2,7 @@
 
 macOS 版 `v3.0.0-rc.2`，支持 Apple Silicon 和 macOS 14 及以上版本。已使用 Developer ID 签名并通过 Apple 公证。
 
-[下载 macOS 版 和校验文件](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2)。将 ZIP 和同名的 .sha256 文件放在同一目录后运行
+[下载 macOS 版和校验文件](https://github.com/Anime2Real/Chobits-Atashi-Cursor/releases/tag/v3.0.0-rc.2)。将 ZIP 和同名的 .sha256 文件放在同一目录后运行
 
 ```sh
 shasum -a 256 -c Atashi-v3.0.0-rc.2-macOS-arm64.zip.sha256
@@ -37,7 +37,7 @@ open dist/Atashi.app
 
 ## macOS 云端签名
 
-[三平台发布流程](RELEASE.md)在 main 上调用 Sign Atashi for macOS。也可以从 Actions 手动选择 main，仅测试当前 macOS 版本。只在限制为 main 分支的 apple-signing 环境中配置以下 Secrets。
+[三平台发布流程](RELEASE.md)在 main 上完成签名并验证最终 ZIP。也可以从 Actions 手动选择 main，仅测试当前 macOS 版本。只在限制为 main 分支的 apple-signing 环境中配置以下 Secrets。
 
 - MAC_CERTS_BASE64 和 MAC_CERTS_PASSWORD 分别保存加密的单份 Developer ID Application 身份（PKCS#12 的 Base64）和导出密码。
 - APPLE_ID、APPLE_TEAM_ID 和 APPLE_APP_SPECIFIC_PASSWORD 用于 Apple 公证。请使用专用的 App 密码。

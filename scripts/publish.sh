@@ -16,12 +16,12 @@ check_refs(){
   test "$(gh api "$repo/commits/refs/tags/$TAG" --jq .sha)" = "$GITHUB_SHA"
 }
 check_refs
-flags=()
-if [[ $TAG == *-* ]]; then flags+=(--prerelease); fi
+prerelease=false
+if [[ $TAG == *-* ]]; then prerelease=true; fi
 (
   cd dist/release
   sha256sum -c SHA256SUMS
-  gh release create "$TAG" --verify-tag --draft "${flags[@]}" --title "Atashi $TAG · macOS / Windows / Ubuntu" --notes-file ../notes.md "${files[@]}"
+  gh release create "$TAG" --verify-tag --draft --prerelease="$prerelease" --title "Atashi $TAG · macOS / Windows / Ubuntu" --notes-file ../notes.md "${files[@]}"
   gh release view "$TAG" --json assets,isDraft --jq 'select(.isDraft) | .assets[] | select(.state=="uploaded") | [.digest,.name] | @tsv' | sort > ../remote
   for file in "${files[@]}"; do
     printf 'sha256:%s\t%s\n' "$(sha256sum "$file" | cut -d' ' -f1)" "$file"
