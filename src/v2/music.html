@@ -25,7 +25,7 @@
   ?['https://fastly.jsdelivr.net/'+asset,'https://cdn.jsdelivr.net/'+asset,'https://gcore.jsdelivr.net/'+asset,defaultSrc]
   :[defaultSrc]
  const CONSENT='atashi.bgm'
- const GESTURES=['pointerdown','keydown','touchstart']
+ const GESTURES=['pointerdown','pointerup','touchend','click','keydown']
  const readConsent=()=>{try{return localStorage.getItem(CONSENT)}catch{return null}}
  const writeConsent=v=>{try{localStorage.setItem(CONSENT,v)}catch{}}
  const fmt=s=>{if(!Number.isFinite(s))return'--:--';return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
@@ -44,9 +44,12 @@
  }
  const onGesture=e=>{
   if(e.target instanceof Element&&e.target.closest('#music,#player'))return
-  clearAuto()
-  if(readConsent()==='off'||!song.paused||mode==='local')return
-  startDefault(false)
+  // Touch and pen activate on release. Mouse activates on press.
+  if(e.type==='pointerdown'&&e.pointerType!=='mouse')return
+  if(e.type==='pointerup'&&e.pointerType==='mouse')return
+  if(!window.atashiCopy)return
+  if(readConsent()==='off'||wantPlay||!song.paused||mode==='local')return
+  startDefault(true)
  }
  const clearAuto=()=>{
   autoArmed=false
@@ -57,25 +60,27 @@
   autoArmed=true
   for(const t of GESTURES)window.addEventListener(t,onGesture,true)
  }
+ let autoRequest=false
  const playSong=fromAuto=>{
+  autoRequest=fromAuto
   const gen=++playGen
-  song.pause()
   if(!fromAuto)copy(music,'♫ 加载中')
   song.play().then(()=>{if(gen===playGen)writeConsent('on')}).catch(e=>{
    if(gen!==playGen)return
-   if(fromAuto){
-    wantPlay=false
-    copy(music,'♫ 背景乐')
-    toggle.textContent='▶'
-    armAuto()
-   }else{
-    copy(music,'♫ 背景乐')
-    toggle.textContent='▶'
-    if(e.name==='NotAllowedError')copy(track,'请点击播放按钮')
+   // Media errors are handled by onerror, including mirror failover.
+   if(song.error)return
+   wantPlay=false
+   copy(music,'♫ 背景乐')
+   toggle.textContent='▶'
+   if(e.name==='NotAllowedError'){
+    copy(music,'♫ 点击播放')
+    if(fromAuto)armAuto()
+    else copy(track,'请点击播放按钮')
    }
   })
  }
  const startDefault=fromAuto=>{
+  clearAuto()
   const switching=mode!=='default'
   mode='default'
   wantPlay=true
@@ -138,7 +143,7 @@
    if(mirrorIdx<mirrors.length-1){
     mirrorIdx++
     song.src=mirrors[mirrorIdx]
-    if(wantPlay)song.play().catch(()=>{})
+    if(wantPlay)playSong(autoRequest)
    }else if(wantPlay){
     wantPlay=false
     copy(track,'音乐加载失败，请点击重试')
@@ -155,8 +160,9 @@
  }
 
  song.src=mirrors[0]
- if(readConsent()!=='off')setTimeout(()=>{
-  if(readConsent()==='off'||!song.paused)return
+ armAuto()
+ setTimeout(()=>{
+  if(!autoArmed||readConsent()==='off'||!song.paused)return
   startDefault(true)
  },300)
 })()
